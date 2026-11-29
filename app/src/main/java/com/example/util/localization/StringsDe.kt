@@ -702,4 +702,37 @@ val StringsDe: AppStrings = object : AppStrings {
     override val exportFireTargetCapitalLine: String = "• FIRE-Zielkapital: %1${'$'}s"
     override val exportFireTimeToRetirementLine: String = "• Zeit bis zum Ruhestand: %1${'$'}s J. (mit %2${'$'}s)"
     override val exportFidelityLine: String = "• Fidelity-Benchmark: %1${'$'}s (%2${'$'}sx Jahreseinkommen) — %3${'$'}s des Ziels"
+
+    // Financial Assessment Summary (FA-05)
+    override val assessmentSummaryStatusAttention: String = "Die finanzielle Lage erfordert Aufmerksamkeit."
+    override val assessmentSummaryStatusModerate: String = "Mäßige finanzielle Stabilität."
+    override val assessmentSummaryStatusGood: String = "Gute finanzielle Lage."
+    override val assessmentSummaryStatusExcellent: String = "Ausgezeichnete finanzielle Stabilität bei den bewerteten Kennzahlen."
+    override val assessmentSummaryStatusUnavailable: String = "Nicht genügend Daten für eine umfassende Bewertung."
+    override val assessmentSummaryStrengthsOne: (String) -> String = { first -> "Stärke: $first." }
+    override val assessmentSummaryStrengthsTwo: (String, String) -> String = { first, second -> "Stärken: $first; $second." }
+    override val assessmentSummaryRisksOne: (String) -> String = { first -> "Risiko: $first." }
+    override val assessmentSummaryRisksTwo: (String, String) -> String = { first, second -> "Risiken: $first; $second." }
+    override val assessmentSummaryNoCriticalDeviations: String = "Bei den bewerteten Kennzahlen wurden keine kritischen Abweichungen festgestellt."
+    override val assessmentSummaryNoteIncomplete: String = "Die Bewertung ist unvollständig: Einige Kennzahlen sind nicht verfügbar."
+    override val assessmentSummaryNotePlannedDrawdown: String = "Wenn Ersparnisse planmäßig aufgebraucht werden, ist ein Defizit nicht zwangsläufig ein Problem."
+
+    override val assessmentSummaryStrengthCashFlow: String = "das aktuelle Budget erwirtschaftet einen positiven Cashflow"
+    override val assessmentSummaryStrengthSavingsRate: String = "die Sparquote ist hoch"
+    override val assessmentSummaryStrengthEmergencyFund: String = "der Notgroschen deckt unerwartete Ausgaben ab"
+    override val assessmentSummaryStrengthSafetyMonths: String = "die Rücklage deckt die Ausgaben ausreichend ab"
+    override val assessmentSummaryStrengthDebtRatioNoDebt: String = "es bestehen keine Schulden"
+    override val assessmentSummaryStrengthDebtRatioLow: String = "die Schuldenlast ist im Verhältnis zum Vermögen niedrig"
+    override val assessmentSummaryStrengthNetWorth: String = "das Reinvermögen beträgt mindestens die Hälfte des Gesamtvermögens"
+    override val assessmentSummaryStrengthFidelity: String = "das liquide und finanzielle Kapital erreicht den Altersrichtwert"
+    override val assessmentSummaryStrengthCfs: String = "das Reinvermögen einschließlich Immobilien deckt mehrere Jahresausgaben ab"
+
+    override val assessmentSummaryRiskNegativeNetWorth: String = "die Verbindlichkeiten übersteigen das Vermögen und das Reinvermögen ist negativ"
+    override val assessmentSummaryRiskBudgetDeficit: String = "die Ausgaben übersteigen das angegebene Einkommen"
+    override val assessmentSummaryRiskBudgetNoSurplus: String = "das aktuelle Budget erwirtschaftet keinen Überschuss"
+    override val assessmentSummaryRiskEmergencyFund: String = "der Notgroschen reicht nicht zur Deckung der Ausgaben"
+    override val assessmentSummaryRiskSafetyMonths: String = "die Rücklage für Monatsausgaben ist unzureichend"
+    override val assessmentSummaryRiskDebtRatio: String = "die Schuldenlast ist im Verhältnis zum Vermögen hoch"
+    override val assessmentSummaryRiskFidelity: String = "das liquide und finanzielle Kapital liegt unter dem Altersrichtwert"
+    override val assessmentSummaryRiskCfs: String = "das angesammelte Kapital ist im Verhältnis zu den Ausgaben unzureichend"
 }

@@ -561,6 +561,39 @@ interface AppStrings {
     val exportFireTargetCapitalLine: String
     val exportFireTimeToRetirementLine: String
     val exportFidelityLine: String
+
+    // Financial Assessment Summary (FA-05)
+    val assessmentSummaryStatusAttention: String
+    val assessmentSummaryStatusModerate: String
+    val assessmentSummaryStatusGood: String
+    val assessmentSummaryStatusExcellent: String
+    val assessmentSummaryStatusUnavailable: String
+    val assessmentSummaryStrengthsOne: (first: String) -> String
+    val assessmentSummaryStrengthsTwo: (first: String, second: String) -> String
+    val assessmentSummaryRisksOne: (first: String) -> String
+    val assessmentSummaryRisksTwo: (first: String, second: String) -> String
+    val assessmentSummaryNoCriticalDeviations: String
+    val assessmentSummaryNoteIncomplete: String
+    val assessmentSummaryNotePlannedDrawdown: String
+
+    val assessmentSummaryStrengthCashFlow: String
+    val assessmentSummaryStrengthSavingsRate: String
+    val assessmentSummaryStrengthEmergencyFund: String
+    val assessmentSummaryStrengthSafetyMonths: String
+    val assessmentSummaryStrengthDebtRatioNoDebt: String
+    val assessmentSummaryStrengthDebtRatioLow: String
+    val assessmentSummaryStrengthNetWorth: String
+    val assessmentSummaryStrengthFidelity: String
+    val assessmentSummaryStrengthCfs: String
+
+    val assessmentSummaryRiskNegativeNetWorth: String
+    val assessmentSummaryRiskBudgetDeficit: String
+    val assessmentSummaryRiskBudgetNoSurplus: String
+    val assessmentSummaryRiskEmergencyFund: String
+    val assessmentSummaryRiskSafetyMonths: String
+    val assessmentSummaryRiskDebtRatio: String
+    val assessmentSummaryRiskFidelity: String
+    val assessmentSummaryRiskCfs: String
 }
 
 fun getAppStrings(language: AppLanguage): AppStrings {

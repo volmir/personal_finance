@@ -17,3 +17,6 @@
 
 - [FA-04] ✓ 2026-11-28T07:52:27+00:00 — Проверить старую и новую модели на финансовых профилях — ИТОГ: FA-04 выполнено.
 <!-- orchestrator:v1 {"id": "FA-04", "fingerprint": "10ff7a0981ecf0d8c222251c2c4f08b53c1fdf2e55f3b942e0589d49f98210a0", "date": "2026-11-28T07:52:27+00:00", "gate": "passed", "manual": false, "summary": "ИТОГ: FA-04 выполнено.", "model": "opencode/deepseek-v4.1-flash-free#high", "effort": "medium"} -->
+
+- [FA-05] ✓ 2026-11-29T12:11:17+00:00 — Реализовать детерминированное краткое заключение и локализации — **ИТОГ**
+<!-- orchestrator:v1 {"id": "FA-05", "fingerprint": "9103e667bd87576d275f7b886ba48cc18a6e450fddb34c3a7ece898d21e2d3d1", "date": "2026-11-29T12:11:17+00:00", "gate": "passed", "manual": false, "summary": "**ИТОГ**", "model": "opencode/deepseek-v4.1-flash-free#high", "effort": "medium"} -->

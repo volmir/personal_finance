@@ -702,4 +702,37 @@ val StringsFr: AppStrings = object : AppStrings {
     override val exportFireTargetCapitalLine: String = "• Capital FIRE cible : %1${'$'}s"
     override val exportFireTimeToRetirementLine: String = "• Temps jusqu'à la retraite : %1${'$'}s ans (à %2${'$'}s)"
     override val exportFidelityLine: String = "• Jalon Fidelity : %1${'$'}s (%2${'$'}sx revenu annuel) — %3${'$'}s de la cible"
+
+    // Financial Assessment Summary (FA-05)
+    override val assessmentSummaryStatusAttention: String = "La situation financière nécessite une attention particulière."
+    override val assessmentSummaryStatusModerate: String = "Stabilité financière modérée."
+    override val assessmentSummaryStatusGood: String = "Bonne situation financière."
+    override val assessmentSummaryStatusExcellent: String = "Excellente stabilité financière selon les indicateurs évalués."
+    override val assessmentSummaryStatusUnavailable: String = "Données insuffisantes pour une évaluation globale."
+    override val assessmentSummaryStrengthsOne: (String) -> String = { first -> "Point fort : $first." }
+    override val assessmentSummaryStrengthsTwo: (String, String) -> String = { first, second -> "Points forts : $first ; $second." }
+    override val assessmentSummaryRisksOne: (String) -> String = { first -> "Risque : $first." }
+    override val assessmentSummaryRisksTwo: (String, String) -> String = { first, second -> "Risques : $first ; $second." }
+    override val assessmentSummaryNoCriticalDeviations: String = "Aucune déviation critique n'a été détectée parmi les indicateurs évalués."
+    override val assessmentSummaryNoteIncomplete: String = "L'évaluation est incomplète : certains indicateurs ne sont pas disponibles."
+    override val assessmentSummaryNotePlannedDrawdown: String = "Si l'épargne est utilisée de manière planifiée, un déficit n'est pas nécessairement un problème."
+
+    override val assessmentSummaryStrengthCashFlow: String = "le budget actuel génère un flux de trésorerie positif"
+    override val assessmentSummaryStrengthSavingsRate: String = "le taux d'épargne est élevé"
+    override val assessmentSummaryStrengthEmergencyFund: String = "le fonds d'urgence couvre les dépenses imprévues"
+    override val assessmentSummaryStrengthSafetyMonths: String = "la réserve couvre suffisamment les dépenses"
+    override val assessmentSummaryStrengthDebtRatioNoDebt: String = "aucune dette n'est présente"
+    override val assessmentSummaryStrengthDebtRatioLow: String = "la charge de la dette est faible par rapport au patrimoine"
+    override val assessmentSummaryStrengthNetWorth: String = "le patrimoine net représente au moins la moitié de l'actif total"
+    override val assessmentSummaryStrengthFidelity: String = "le capital liquide et financier atteint le repère d'âge"
+    override val assessmentSummaryStrengthCfs: String = "le patrimoine net, immobilier inclus, couvre plusieurs années de dépenses"
+
+    override val assessmentSummaryRiskNegativeNetWorth: String = "les engagements dépassent l'actif et le patrimoine net est négatif"
+    override val assessmentSummaryRiskBudgetDeficit: String = "les dépenses dépassent le revenu indiqué"
+    override val assessmentSummaryRiskBudgetNoSurplus: String = "le budget actuel ne génère pas d'excédent"
+    override val assessmentSummaryRiskEmergencyFund: String = "le fonds d'urgence est insuffisant pour couvrir les dépenses"
+    override val assessmentSummaryRiskSafetyMonths: String = "la réserve en mois de dépenses est insuffisante"
+    override val assessmentSummaryRiskDebtRatio: String = "la charge de la dette est élevée par rapport au patrimoine"
+    override val assessmentSummaryRiskFidelity: String = "le capital liquide et financier est inférieur au repère d'âge"
+    override val assessmentSummaryRiskCfs: String = "le capital accumulé est insuffisant par rapport aux dépenses"
 }
