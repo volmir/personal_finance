@@ -208,30 +208,18 @@ val StringsFr: AppStrings = object : AppStrings {
     override val capitalGainsTaxBreakdownName: String = "Fiscalité des plus-values"
     override val capitalGainsTaxHintCollapsed: String = "Comment est calculé l'impôt sur les plus-values ? (aide)"
     override val capitalGainsTaxHintExpanded: String = "Masquer les détails de fiscalité"
-    override val capitalGainsTaxEffectiveFormat: (tax: String, eff: String) -> String = { tax, eff -> "Taux nominal : $tax | Taux effectif au retrait : $eff" }
-    override val capitalGainsTaxFormula: String = "Taux nominal * Part de plus-value * Quote-part actifs financiers"
+    override val capitalGainsTaxInstruction: String = "Saisissez votre taux d’imposition des plus-values. Le modèle estime le taux effectif sur les retraits à la retraite."
+    override val capitalGainsTaxFormula: String = "Taux effectif e = clamp(taux saisi × g, 0%, 50%)\nCapital cible = V / (1 − e)"
+    private val fireTaxExplanation: List<String> = listOf(
+        "L'impôt sur les plus-values est estimé de manière simplifiée, même en l’absence d’actifs financiers aujourd’hui. Le prix de revient fiscal est ignoré.",
+        "W est la somme des dépenses de retraite restantes et V leur valeur actualisée avant impôt. Les deux tiennent compte des dépenses temporaires et des baisses de dépenses différées.",
+        "Part financée par les plus-values g = clamp(1 − V/W, 0%, 95%) (si W > 0, sinon 0)",
+        "Le taux effectif est nul si les dépenses sont nulles, l’âge invalide, l’horizon épuisé ou le rendement réel inférieur ou égal à 0,01 %. Si FIRE est inatteignable, l’export complet des résultats affiche 0 % faute de date de départ pour estimer le taux."
+    )
     override val capitalGainsTaxCategories: List<BreakdownCategory> = listOf(
         BreakdownCategory(
-            title = "Principe & Base imposable",
-            items = listOf(
-                "L'impôt ne porte pas sur le montant total cédé, mais uniquement sur le gain net réalisé entre le prix de vente et le prix de revient (achat, frais).",
-                "Le taux s'applique aux profits tirés de la cession de titres (actions, obligations)."
-            )
-        ),
-        BreakdownCategory(
-            title = "Modèle réaliste de retrait",
-            items = listOf(
-                "Lors d'un retrait, une partie correspond au remboursement du capital investi et l'autre aux plus-values accumulées. Seules les plus-values sont imposées.",
-                "Les parts de capital et de plus-value sont calculées dynamiquement selon votre horizon, les intérêts composés, la composition d'actifs et vos dépenses de retraite.",
-                "Exemple : Avec un taux de 30% (flat tax) et une quote-part de gain de 60%, le taux effectif = 30% × 60% = 18%."
-            )
-        ),
-        BreakdownCategory(
-            title = "Impact sur l'horizon FIRE & la retraite",
-            items = listOf(
-                "Allonge la durée nécessaire et augmente le capital cible si des titres financiers doivent être vendus pour financer vos dépenses.",
-                "La valeur par défaut correspond à la moyenne des économies développées (20–30%)."
-            )
+            title = capitalGainsTaxBreakdownName,
+            items = fireTaxExplanation
         )
     )
     override val investmentsBreakdownName: String = "Placements & Inflation"
@@ -244,7 +232,6 @@ val StringsFr: AppStrings = object : AppStrings {
                 "Rendement moyen pondéré attendu de votre portefeuille global",
                 "Rémunération des livrets et dépôts bancaires",
                 "Coupons d'obligations et dividendes d'actions attendus",
-                "Rendement locatif net de l'immobilier",
                 "Repère marchés développés : 6–9% par an",
                 "Repère marchés émergents : 10–16% par an en devise locale"
             )
@@ -298,7 +285,7 @@ val StringsFr: AppStrings = object : AppStrings {
                 "L'âge maximal couvert par votre modèle financier de retraite",
                 "Repères démographiques : 80–84 ans pour les hommes, 85–90 ans pour les femmes",
                 "Par précaution financière, viser 85–95 ans est recommandé",
-                "Une marge conservatrice garantit que le capital ne s'épuise pas prématurément"
+                "Un âge cible plus élevé allonge la période de dépenses à prévoir."
             )
         ),
         BreakdownCategory(
@@ -313,9 +300,6 @@ val StringsFr: AppStrings = object : AppStrings {
     override val horizonTitle: String = "Horizon de planification :"
     override val horizonFormula: String = "(Espérance de vie - Âge actuel)"
     override val horizonValueFormat: (horizon: Int, age: Int) -> String = { horizon, _ -> "$horizon ${plural(horizon, yearPluralForms)}" }
-    override val includePropertyInFireLabel: String = "Inclure biens matériels et dettes dans le calcul FIRE"
-    override val includePropertyInFireSubOn: String = "Valeur nette utilisée, y compris immobilier déduction faite des dettes"
-    override val includePropertyInFireSubOff: String = "Seuls les actifs investissables sont retenus (liquide + financier)"
 
     override val calculateButtonText: String = "Voir les indicateurs"
     override val exportButtonText: String = "Exporter les résultats"
@@ -463,7 +447,7 @@ val StringsFr: AppStrings = object : AppStrings {
     override val fireSubtabSimulation: String = "Simulation"
     override val fireTimeToRetire: String = "Temps jusqu'à la retraite :"
     override val fireYearsSuffix: String = " ans"
-    override val fireHeroAssumption: String = "Le calcul FIRE retient les actifs liquides et financiers ; l'immobilier n'est pas inclus et les dettes ne sont déduites que pour leur part excédant les biens matériels"
+    override val fireHeroAssumption: String = "Le calcul FIRE retient le capital disponible après déduction des dettes non couvertes."
     override val fireRetirementAgeLabel: String = "Âge de départ à la retraite :"
     override val fireRetirementAgeValue: (age: String) -> String = { age -> "$age ans" }
     override val fireTargetCapitalLabel: String = "Capital cible requis :"
@@ -477,7 +461,7 @@ val StringsFr: AppStrings = object : AppStrings {
     override val fireHorizonValue: (h: Int) -> String = { h -> "$h ans" }
     override val fireRealReturnLabel: String = "Rendement réel du capital :"
     override val fireTrajectoryTitle: String = "Trajectoire d'accumulation du capital"
-    override val fireTrajectorySubtitle: String = "Croissance du patrimoine jusqu'au point FIRE et financement de la retraite"
+    override val fireTrajectorySubtitle: String = "Les valeurs sous zéro indiquent un déficit de financement."
     override val fireChartBaseForecast: String = "Projection de base du capital."
     override val fireChartAxes: (String, String, String, String) -> String = { minAge, maxAge, minCapital, maxCapital -> "Axe horizontal : âge de $minAge à $maxAge ans. Axe vertical : capital de $minCapital à $maxCapital." }
     override val fireChartDataPoint: (String, String, String) -> String = { age, accumulated, required -> "Âge : $age ans. Capital net disponible : $accumulated ; capital nécessaire : $required." }
@@ -563,8 +547,8 @@ val StringsFr: AppStrings = object : AppStrings {
     override val scenarioChildrenSelfSufficientDesc: (amt: String, years: String) -> String = { amt, years -> "Baisse des dépenses : -$amt/mois (dans $years ans)" }
 
     override val scenarioJobLossTitle: String = "Perte d'emploi"
-    override val scenarioJobLossParam: (String) -> String = { months -> "Aucun revenu pendant $months mois, puis reprise des revenus" }
-    override val scenarioJobLossDesc: (String) -> String = { amount -> "Revenus perdus : $amount" }
+    override val scenarioJobLossParam: (String) -> String = { months -> "Revenu suspendu les $months premiers mois avant FIRE, puis rétabli" }
+    override val scenarioJobLossDesc: (String) -> String = { amount -> "Perte de revenu possible sur toute la période : $amount" }
 
     override val scenarioMarketCrashTitle: (String) -> String = { percent -> "Krach boursier −${percent}%" }
     override val scenarioMarketCrashParam: (String) -> String = { percent -> "ETF −${percent}%" }
@@ -579,8 +563,8 @@ val StringsFr: AppStrings = object : AppStrings {
     override val scenarioCarLoanDesc: (pay: String, years: String) -> String = { pay, years -> "Mensualité : $pay/mois ($years ans)" }
 
     override val scenarioLargeExpenseTitle: String = "Grosse dépense exceptionnelle"
-    override val scenarioLargeExpenseParam: (String) -> String = { percent -> "dépense de ${percent}% du revenu mensuel" }
-    override val scenarioLargeExpenseDesc: (amt: String) -> String = { amt -> "Sortie de fonds de $amt (couverte par les liquidités et placements)" }
+    override val scenarioLargeExpenseParam: (String) -> String = { percent -> "dépense unique de ${percent} % du revenu mensuel de base" }
+    override val scenarioLargeExpenseDesc: (amt: String) -> String = { amt -> "Dépense immédiate de $amt. Le solde non couvert devient une dette." }
 
     override val scenarioInflationTitle: String = "Hausse des coûts"
     override val scenarioInflationParam: (String) -> String = { percent -> "+${percent}% sur les dépenses mensuelles" }
@@ -595,7 +579,18 @@ val StringsFr: AppStrings = object : AppStrings {
     override val assumptionsDisclaimerTitle: String = "Avertissement"
     override val assumptionsDisclaimerBody: (returnRate: String, inflation: String) -> String = { returnRate, inflation -> fireAssumptionsBody(returnRate, inflation) }
     override val fireAssumptionsTitle: String = "Hypothèses du modèle"
-    override val fireAssumptionsBody: (returnRate: String, inflation: String) -> String = { returnRate, inflation -> "Les calculs supposent un rendement constant de $returnRate et une inflation de $inflation. L'impôt sur les plus-values est estimé de manière simplifiée et uniquement pour la part des actifs financiers ; les autres impôts, l'ordre des événements de marché et l'inflation des revenus ne sont pas pris en compte. Il s'agit d'un repère, et non d'une prévision ou d'une garantie." }
+    override val fireAssumptionsBody: (returnRate: String, inflation: String) -> String = { returnRate, inflation ->
+        listOf(
+            "Le modèle suppose un rendement nominal constant de $returnRate et une inflation de $inflation. Il écarte les autres impôts, l’ordre des rendements du marché et l’inflation des revenus.",
+            "B0 = L + F − max(0, D0 − P) − U\n" +
+                "L et F sont les liquidités et les actifs financiers après application des scénarios, P la valeur restante des biens matériels, D0 les dettes initiales et U les nouvelles dettes non couvertes du scénario. Les biens matériels ne produisent aucun rendement dans ce calcul. Les paiements des dettes initiales à hauteur de P sont supposés compris dans les dépenses déclarées. Une hausse de ces dettes dans cette limite peut laisser FIRE inchangé si les dépenses restent les mêmes. La part des dettes initiales au-delà de P et la totalité de U réduisent la position de départ.",
+            "La position de départ peut être négative. Sous zéro, le graphique indique un déficit. Celui-ci ne rapporte aucun rendement et son taux d’intérêt réel est fixé à 0 %. L’épargne future rembourse d’abord le déficit. Le capital disponible positif et l’épargne ultérieure sont considérés comme investis, même sans actifs financiers aujourd’hui. Le modèle ignore la solvabilité, les intérêts réels des contrats et la durée des prêts. Atteindre FIRE ne garantit pas le remboursement des prêts réels, en particulier de la part réputée couverte par P.",
+            fireTaxExplanation.joinToString("\n") + "\n" + capitalGainsTaxFormula,
+            "En cas de perte d’emploi, le revenu mensuel indiqué, hausse de salaire simulée comprise, est suspendu dès le début de la simulation pour 12 mois ou jusqu’à FIRE si le seuil est atteint plus tôt. Les dépenses continuent. Si les 12 mois s’achèvent avant FIRE, le revenu reprend. La dépense exceptionnelle, distincte, vaut cinq mois de revenu de base et est prélevée aussitôt sur les liquidités puis sur les actifs financiers. Le solde non couvert constitue U.",
+            "L’horizon est l’espérance de vie moins l’âge actuel. Le modèle cherche le premier point où la position est positive ou nulle et couvre la cible, dès maintenant par pas de 0,01 an, sans inclure la fin de l’horizon. Le délai est affiché au dixième d’année. Faute de point admissible, FIRE est inatteignable. Un franchissement entre deux points peut passer inaperçu.",
+            "Il s'agit d'un repère, et non d'une prévision ou d'une garantie."
+        ).joinToString("\n\n")
+    }
 
     // Pluralization & Formats
     override val moneyFormat: String = "%3${'$'}s%1${'$'}s%2${'$'}s%4${'$'}s"
@@ -703,7 +698,7 @@ val StringsFr: AppStrings = object : AppStrings {
         "• Âge : $metricUnavailableValue (espérance : $lifeExpectancy ans, horizon : $metricUnavailableValue)"
     }
     override val exportReturnsInflationLine: String = "• Rendement nominal : %1${'$'}s | Inflation : %2${'$'}s"
-    override val exportTaxLine: String = "• Impôt sur les plus-values : %1${'$'}s"
+    override val exportTaxLine: String = "• Taux d’imposition des plus-values saisi : %1${'$'}s"
 
     override val exportSection2Title: String = "2. Indicateurs calculés :"
     override val exportCashFlowLine: String = "• Cash-flow : %1${'$'}s/mois"
@@ -713,7 +708,7 @@ val StringsFr: AppStrings = object : AppStrings {
     override val exportDebtWithoutAssets: String = "Dettes sans actifs"
     override val exportNetWorthLine: String = "• Valeur nette : %1${'$'}s"
     override val exportRealReturnLine: String = "• Rendement réel : %1${'$'}s"
-    override val exportEffectiveTaxLine: String = "• Taux effectif de taxation au retrait : %1${'$'}s"
+    override val exportEffectiveTaxLine: String = "• Estimation du taux effectif sur les retraits FIRE : %1${'$'}s"
 
     override val exportSection3Title: String = "3. Synthèse des scores :"
     override val exportScoreTotalLine: String = "• Score global : %1${'$'}s"

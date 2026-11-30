@@ -87,21 +87,29 @@ Three reports use base inputs and Android's share menu.
 
 The screen shows the projected time and age at which FIRE is reached, the required capital, and a chart comparing projected capital with required capital through the selected life-expectancy age. Separate messages identify an invalid age, an exhausted horizon, and a FIRE point that is unattainable under the current assumptions; unavailable target values are displayed as `—`.
 
-**Starting FIRE capital** is calculated as:
+**Starting FIRE position**
 
 ```text
-max(0, liquid assets + financial assets − max(0, liabilities − property))
+B0 = L + F − max(0, D0 − P) − U
 ```
 
-This uses the shared Fidelity-capital formula with a zero floor for FIRE. Property is not added to investable assets. Liabilities reduce starting capital only by the amount exceeding property value.
+Here `L` and `F` are liquid and financial assets after scenario adjustments, `P` is the remaining property value, `D0` is original debt and `U` is new uncovered scenario debt. Property stays outside the invested balance. Payments on original debt up to `P` are assumed to be included in the entered expenses. Raising that debt within `P` at the same expenses can leave FIRE unchanged. Original debt above `P` and the entire uncovered scenario debt reduce the starting position.
 
-**Required capital** is modeled as the present value of expenses for the remaining period from the assumed retirement date to the life-expectancy age, at a constant real return. Depending on the scenario, the calculation may account for temporary expenses, lower future expenses, one-off proceeds from simulated events, and an estimated tax on gains in financial assets. The 4% rule and Trinity Study are not used.
+Negative values on the chart represent a funding deficit. The model applies investment returns to positive capital and assumes 0% real interest on the deficit. Future savings cover it before building investments. The model treats all positive available capital and subsequent savings as invested, even without current financial assets. Creditworthiness, actual interest and loan terms are outside the projection. Reaching FIRE gives no assurance that actual loans will be fully repaid, especially the part treated as covered by `P`.
 
-Capital-gains tax is estimated in a simplified way for the financial-assets share and only when financial assets are present. The entered tax rate is distinct from the effective rate used by the projection, which is capped at 50%. Other taxes, market-event ordering, and income inflation are excluded.
+**Required capital** uses the present value `V` of remaining retirement expenses before tax and their undiscounted sum `W`. Both include applicable temporary expenses and deferred reductions. The model uses a constant real return and discounts the expenses through the selected life-expectancy age. It does not use the 4% rule or the Trinity Study.
 
-The retirement point is found by comparing projected capital (starting assets and accumulated net cash flow, accounting for real return) with target capital. A deficit reduces projected capital. Return and inflation come from the Input Data screen; the planning horizon is life-expectancy age minus current age. Age and planning horizon are calculated in full years as of the calculation date, so the projected retirement age and duration may differ from exact values by a fraction of a year.
+```text
+gainShare = clamp(1 − V/W, 0, 0.95) when W > 0, otherwise 0
+effectiveRate = clamp(enteredTaxPercent / 100 × gainShare, 0, 0.50)
+requiredCapital = V / (1 − effectiveRate)
+```
 
-FIRE durations and projected retirement ages are displayed to tenths of a year, without trailing zeros. A small positive time that rounds to zero has a separate label, so it is not presented as an already reached goal. The calculation retains its original precision. The simulation has a pinned three-row comparison with the base time, retirement age and time change, plus an active-change count and reset control.
+This is an estimate of the tax on gains used to fund future expenses. It ignores tax cost basis and uses the same rules regardless of current asset composition. The effective rate is zero for an invalid age, exhausted horizon, zero retirement expenses or real return at most 0.01%. When FIRE is unreachable, the export reports 0% because there is no retirement point at which to estimate the rate. After FIRE the chart uses the tax factor fixed at the modeled retirement date. Other taxes, the sequence of market returns and income inflation are outside the projection.
+
+**Time to FIRE** is the first point at which the projected position is nonnegative and covers the target. The model checks from today in 0.01-year steps and excludes the end of the horizon. The horizon is life expectancy minus current age, using full years. If no point qualifies, FIRE is unreachable and the chart continues accumulation without a retirement marker. A crossing between grid points may be missed.
+
+FIRE durations and projected retirement ages are displayed to tenths of a year without trailing zeros. A small positive time that rounds to zero has a separate label. The simulation has a pinned three-row comparison with the base time, retirement age and time change, plus an active-change count and reset control.
 
 **Three simulator sliders** adjust monthly savings/income, expenses, and the real-return adjustment. Changes apply to a separate "What if?" calculation without overwriting the original financial inputs. Slider state is bounded after input changes, scenario changes, and restoration from local storage. Return adjustments respect the nominal-return limits at the selected inflation rate. Metrics, Audit, and exported reports use the base calculation; the FIRE tab shows the simulation while it is active.
 
@@ -114,11 +122,11 @@ FIRE durations and projected retirement ages are displayed to tenths of a year, 
 - a one-off inheritance/gift equals 12 monthly incomes;
 - property sale proceeds are capped at the lower of property value and 20 monthly incomes;
 - expenses decrease by 25% after 18 years;
-- job-loss stress: no income for 12 months before FIRE, with expenses continuing and income then resuming;
+- job-loss stress: the first 12 months before FIRE suspend monthly income, including any simulated raise, with expenses continuing and income then resuming;
 - financial assets decrease by 30%;
 - mortgage payments equal 35% of monthly income for 20 years;
 - car payments equal 20% of monthly income for 5 years;
-- a large one-off expense equals 5 monthly incomes;
+- an immediate one-off expense equals five base monthly incomes, paid from liquid assets first and then financial assets, with any shortfall carried as new uncovered debt;
 - expenses increase by 25%;
 - child or dependent costs add 25% of original expenses for 18 years.
 

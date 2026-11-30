@@ -260,7 +260,7 @@ class AuditorAnalysisTest {
         assertFalse(export.contains("Стресс-тест"))
         assertFalse(export.contains("чекбокс"))
         assertTrue(export.contains("Допущения модели"))
-        assertTrue(export.contains("Расчёты основаны на постоянной доходности"))
+        assertTrue(export.contains("Модель предполагает постоянную номинальную доходность"))
         assertTrue(export.contains("2,50%"))
         assertTrue(export.indexOf("Допущения модели") < export.indexOf("⚠️ Важно"))
         assertFalse(export.contains("лет лет"))

@@ -210,30 +210,18 @@ val StringsRu: AppStrings = object : AppStrings {
     override val capitalGainsTaxBreakdownName: String = "Налог на прирост капитала"
     override val capitalGainsTaxHintCollapsed: String = "Как устроен налог на прирост капитала и расчет? (подсказка)"
     override val capitalGainsTaxHintExpanded: String = "Скрыть информацию о налоге на прирост капитала"
-    override val capitalGainsTaxEffectiveFormat: (tax: String, eff: String) -> String = { tax, eff -> "Ставка: $tax | Эффективный налог с вывода: $eff" }
-    override val capitalGainsTaxFormula: String = "Ставка * Доля прибыли в выводе * Доля фин. активов"
+    override val capitalGainsTaxInstruction: String = "Введите ставку налога на прирост капитала. Модель оценит эффективную ставку на вывод средств после FIRE."
+    override val capitalGainsTaxFormula: String = "Эффективная ставка e = clamp(введённая ставка × g, 0%, 50%)\nЦелевой капитал = V / (1 − e)"
+    private val fireTaxExplanation: List<String> = listOf(
+        "Налог на прирост капитала учитывается упрощённо, даже если сейчас нет финансовых активов. Налоговая себестоимость активов не учитывается.",
+        "W — сумма оставшихся пенсионных расходов, V — их приведённая стоимость до налога. Обе величины учитывают временные расходы и отложенное снижение расходов.",
+        "Доля расходов за счёт инвестдохода g = clamp(1 − V/W, 0%, 95%) (при W > 0, иначе 0)",
+        "Эффективная ставка равна нулю при нулевых расходах, неверном возрасте, исчерпанном горизонте или реальной доходности не выше 0,01%. Если FIRE недостижим, экспорт результатов показывает 0%, поскольку точки выхода для оценки ставки нет."
+    )
     override val capitalGainsTaxCategories: List<BreakdownCategory> = listOf(
         BreakdownCategory(
-            title = "Суть и база налогообложения",
-            items = listOf(
-                "Налогом облагается не вся сумма от продажи, а положительная разница между доходом от продажи и документально подтверждёнными расходами на приобретение (цена покупки, комиссии, связанные с покупкой).",
-                "Ставка применяется к прибыли от продажи акций и облигаций (разница между ценой продажи и покупки)."
-            )
-        ),
-        BreakdownCategory(
-            title = "Реалистичный смешанный расчет (Blended Model)",
-            items = listOf(
-                "Обычно при продаже часть суммы — это ваш первоначальный вклад, а часть — накопленная прибыль. Налогом облагается только прибыль.",
-                "В программе индивидуальные доли прибыли (прироста капитала) и возврата тела капитала рассчитываются динамически для каждого пользователя исходя из горизонта накопления, сложных процентов, структуры активов и планируемых расходов на пенсии.",
-                "Пример: если налог на прирост капитала составляет 23%, а индивидуальная расчетная доля прибыли в выводе равна 60%, то эффективный налог с вывода = 23% × 60% = 13,8%."
-            )
-        ),
-        BreakdownCategory(
-            title = "Учет в расчетах и влияние на FIRE",
-            items = listOf(
-                "Влияет на необходимый капитал и срок выхода на пенсию, если в структуре капитала есть акции и облигации (финансовые активы), которые нужно регулярно выводить для покрытия расходов.",
-                "Дефолтное значение: средняя ставка по развитым странам Северной Америки и ЕС (20%)."
-            )
+            title = capitalGainsTaxBreakdownName,
+            items = fireTaxExplanation
         )
     )
     override val investmentsBreakdownName: String = "Инвестиции & Инфляция"
@@ -246,7 +234,6 @@ val StringsRu: AppStrings = object : AppStrings {
                 "Средневзвешенная доходность всего вашего инвестиционного портфеля",
                 "Проценты по банковским вкладам и накопительным счетам",
                 "Купоны по облигациям и ожидаемые дивиденды по акциям",
-                "Чистый арендный доход от сдачи недвижимости или оборудования",
                 "Ориентир для развитых стран (США, ЕС и др.): 6–9% в твердой валюте",
                 "Ориентир для развивающихся рынков: 10–16% в национальной валюте"
             )
@@ -300,7 +287,7 @@ val StringsRu: AppStrings = object : AppStrings {
                 "Возраст, до которого финансовая модель рассчитывает обеспечение расходов",
                 "Статистический ориентир: для мужчин 75–85 лет, для женщин 80–90 лет",
                 "Для консервативного и надежного расчета рекомендуется указывать 85–95 лет",
-                "Запас по возрасту гарантирует, что капитал не иссякнет при долгожительстве"
+                "Более высокий возраст дожития удлиняет период, на который планируются расходы."
             )
         ),
         BreakdownCategory(
@@ -315,9 +302,6 @@ val StringsRu: AppStrings = object : AppStrings {
     override val horizonTitle: String = "Горизонт дожития:"
     override val horizonFormula: String = "(Возраст дожития - Текущий возраст)"
     override val horizonValueFormat: (horizon: Int, age: Int) -> String = { horizon, _ -> "$horizon ${plural(horizon, yearPluralForms)}" }
-    override val includePropertyInFireLabel: String = "Учитывать имущество и долги в расчёте FIRE"
-    override val includePropertyInFireSubOn: String = "Используется чистый капитал (net worth), включая недвижимость за вычетом долгов"
-    override val includePropertyInFireSubOff: String = "Используются только инвестируемые активы (ликвидные + финансовые)"
 
     override val calculateButtonText: String = "Посмотреть показатели"
     override val exportButtonText: String = "Экспорт результатов"
@@ -465,7 +449,7 @@ val StringsRu: AppStrings = object : AppStrings {
     override val fireSubtabSimulation: String = "Симуляция"
     override val fireTimeToRetire: String = "До пенсии осталось:"
     override val fireYearsSuffix: String = " года"
-    override val fireHeroAssumption: String = "Расчёт FIRE учитывает ликвидные и финансовые активы; имущество не учитывается, а долги вычитаются только в части, превышающей стоимость имущества"
+    override val fireHeroAssumption: String = "FIRE учитывает доступный капитал за вычетом непокрытых долгов."
     override val fireRetirementAgeLabel: String = "Возраст выхода на пенсию:"
     override val fireRetirementAgeValue: (age: String) -> String = { age -> "$age ${plural(Formatters.parseDouble(age, language), yearPluralForms)}" }
     override val fireTargetCapitalLabel: String = "Требуемый целевой капитал:"
@@ -479,7 +463,7 @@ val StringsRu: AppStrings = object : AppStrings {
     override val fireHorizonValue: (h: Int) -> String = { h -> "$h ${plural(h, yearPluralForms)}" }
     override val fireRealReturnLabel: String = "Реальная доходность капитала:"
     override val fireTrajectoryTitle: String = "Траектория накопления капитала"
-    override val fireTrajectorySubtitle: String = "Рост капитала до точки FIRE и обеспечение жизни на пенсии"
+    override val fireTrajectorySubtitle: String = "Значения ниже нуля показывают дефицит средств."
     override val fireChartBaseForecast: String = "Базовый прогноз капитала."
     override val fireChartAxes: (String, String, String, String) -> String = { minAge, maxAge, minCapital, maxCapital -> "Горизонтальная ось: возраст в годах от $minAge до $maxAge. Вертикальная ось: капитал от $minCapital до $maxCapital." }
     override val fireChartDataPoint: (String, String, String) -> String = { age, accumulated, required -> "Возраст (в годах): $age. Чистый доступный капитал: $accumulated; необходимый капитал: $required." }
@@ -565,8 +549,8 @@ val StringsRu: AppStrings = object : AppStrings {
     override val scenarioChildrenSelfSufficientDesc: (amt: String, years: String) -> String = { amt, years -> "Снижение семейных расходов: -$amt/мес. (через $years лет)" }
 
     override val scenarioJobLossTitle: String = "Потеря работы"
-    override val scenarioJobLossParam: (String) -> String = { months -> "Доход отсутствует $months месяцев, затем восстанавливается" }
-    override val scenarioJobLossDesc: (String) -> String = { amount -> "Недополученный доход: $amount" }
+    override val scenarioJobLossParam: (String) -> String = { months -> "В первые $months месяцев до FIRE доход отсутствует, затем восстанавливается" }
+    override val scenarioJobLossDesc: (String) -> String = { amount -> "Возможная потеря дохода за весь период: $amount" }
 
     override val scenarioMarketCrashTitle: (String) -> String = { percent -> "Обвал рынка на ${percent}%" }
     override val scenarioMarketCrashParam: (String) -> String = { percent -> "ETF −${percent}%" }
@@ -581,8 +565,8 @@ val StringsRu: AppStrings = object : AppStrings {
     override val scenarioCarLoanDesc: (pay: String, years: String) -> String = { pay, years -> "Платеж: $pay/мес. ($years лет)" }
 
     override val scenarioLargeExpenseTitle: String = "Крупная разовая трата"
-    override val scenarioLargeExpenseParam: (String) -> String = { percent -> "расход ${percent}% мес. дохода" }
-    override val scenarioLargeExpenseDesc: (amt: String) -> String = { amt -> "Трата $amt (покрытие из ликвидных и фин. активов)" }
+    override val scenarioLargeExpenseParam: (String) -> String = { percent -> "разовая трата в размере ${percent}% исходного месячного дохода" }
+    override val scenarioLargeExpenseDesc: (amt: String) -> String = { amt -> "Трата $amt списывается сразу. Непокрытый остаток становится долгом." }
 
     override val scenarioInflationTitle: String = "Рост расходов"
     override val scenarioInflationParam: (String) -> String = { percent -> "+${percent}% к ежемесячным расходам" }
@@ -597,7 +581,18 @@ val StringsRu: AppStrings = object : AppStrings {
     override val assumptionsDisclaimerTitle: String = "Дисклеймер"
     override val assumptionsDisclaimerBody: (returnRate: String, inflation: String) -> String = { returnRate, inflation -> fireAssumptionsBody(returnRate, inflation) }
     override val fireAssumptionsTitle: String = "Допущения модели"
-    override val fireAssumptionsBody: (returnRate: String, inflation: String) -> String = { returnRate, inflation -> "Расчёты основаны на постоянной доходности $returnRate и инфляции $inflation. Налог на прирост капитала учитывается упрощённо и только для доли финансовых активов; прочие налоги, порядок рыночных событий и инфляция доходов не учитываются. Это ориентир, а не прогноз и не гарантия." }
+    override val fireAssumptionsBody: (returnRate: String, inflation: String) -> String = { returnRate, inflation ->
+        listOf(
+            "Модель предполагает постоянную номинальную доходность $returnRate и инфляцию $inflation. Прочие налоги, последовательность рыночных подъёмов и падений и инфляция доходов не учитываются.",
+            "B0 = L + F − max(0, D0 − P) − U\n" +
+                "L и F — ликвидные и финансовые активы после сценарных изменений, P — оставшаяся стоимость имущества, D0 — исходные долги, U — новый непокрытый долг по сценарию. Само имущество не инвестируется. Платежи по исходным долгам в пределах P условно включены в указанные расходы. Рост долга в этих пределах при прежних расходах может не повлиять на FIRE. Исходный долг сверх P и весь U уменьшают начальную позицию.",
+            "Начальная позиция может быть отрицательной. На графике значения ниже нуля означают дефицит. На него не начисляется инвестиционная доходность, его реальная ставка принята равной 0%. Будущие накопления сначала погашают дефицит. Положительный доступный капитал и дальнейшие накопления считаются инвестируемыми, даже если финансовых активов сейчас нет. Модель не оценивает кредитоспособность, фактические проценты или сроки кредитов. Достижение FIRE не гарантирует погашение реальных кредитов, в особенности той части, которая считается покрытой P.",
+            fireTaxExplanation.joinToString("\n") + "\n" + capitalGainsTaxFormula,
+            "При потере работы указанный месячный доход с учётом сценарной прибавки пропадает с начала симуляции на 12 месяцев или до FIRE, если он наступит раньше. Расходы продолжаются. Если 12 месяцев заканчиваются до FIRE, доход восстанавливается. Крупная разовая трата равна пяти исходным месячным доходам и списывается сразу, сначала из ликвидных, затем из финансовых активов. Непокрытый остаток образует U.",
+            "Горизонт равен разнице между ожидаемым возрастом дожития и текущим возрастом. Модель ищет первую точку, где позиция неотрицательна и покрывает цель, с шагом 0,01 года от текущего момента, исключая конец горизонта. Срок отображается до 0,1 года. Если подходящей точки нет, FIRE недостижим. Пересечение между узлами может остаться незамеченным.",
+            "Это ориентир, а не прогноз и не гарантия."
+        ).joinToString("\n\n")
+    }
 
 
     // Pluralization
@@ -706,7 +701,7 @@ val StringsRu: AppStrings = object : AppStrings {
         "• Возраст: $metricUnavailableValue (дожитие: $lifeExpectancy ${plural(lifeExpectancy, yearPluralForms)}, горизонт: $metricUnavailableValue)"
     }
     override val exportReturnsInflationLine: String = "• Номинальная доходность: %1${'$'}s | Инфляция: %2${'$'}s"
-    override val exportTaxLine: String = "• Налог на прирост капитала: %1${'$'}s"
+    override val exportTaxLine: String = "• Введённая ставка налога на прирост капитала: %1${'$'}s"
 
     override val exportSection2Title: String = "2. Рассчитанные показатели:"
     override val exportCashFlowLine: String = "• Денежный поток: %1${'$'}s/мес."
@@ -716,7 +711,7 @@ val StringsRu: AppStrings = object : AppStrings {
     override val exportDebtWithoutAssets: String = "Долги при отсутствии активов"
     override val exportNetWorthLine: String = "• Чистый капитал: %1${'$'}s"
     override val exportRealReturnLine: String = "• Реальная доходность: %1${'$'}s"
-    override val exportEffectiveTaxLine: String = "• Эффективная ставка налога с вывода капитала: %1${'$'}s"
+    override val exportEffectiveTaxLine: String = "• Оценка эффективной ставки налога при выводе средств в FIRE: %1${'$'}s"
 
     override val exportSection3Title: String = "3. Набранные баллы:"
     override val exportScoreTotalLine: String = "• Итоговая оценка: %1${'$'}s"

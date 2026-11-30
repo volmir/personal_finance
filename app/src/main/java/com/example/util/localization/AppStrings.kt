@@ -105,7 +105,7 @@ interface AppStrings {
     val capitalGainsTaxBreakdownName: String
     val capitalGainsTaxHintCollapsed: String
     val capitalGainsTaxHintExpanded: String
-    val capitalGainsTaxEffectiveFormat: (tax: String, eff: String) -> String
+    val capitalGainsTaxInstruction: String
     val capitalGainsTaxFormula: String
     val capitalGainsTaxCategories: List<BreakdownCategory>
     val investmentsBreakdownName: String
@@ -130,9 +130,6 @@ interface AppStrings {
     val horizonTitle: String
     val horizonFormula: String
     val horizonValueFormat: (horizon: Int, age: Int) -> String
-    val includePropertyInFireLabel: String
-    val includePropertyInFireSubOn: String
-    val includePropertyInFireSubOff: String
 
     val calculateButtonText: String
     val exportButtonText: String

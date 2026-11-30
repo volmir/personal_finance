@@ -104,14 +104,14 @@ class CapitalGainsTaxTest {
         // 5. Export summary includes capital gains tax in Block 1 and full effective rate in Block 2 (both RU and EN)
         val exportRu = AuditorAnalysisGenerator.generateExportSummary(baseInput, metrics20, AppLanguage.RU)
         assertTrue(exportRu.contains("Номинальная доходность:"))
-        assertTrue(exportRu.contains("• Налог на прирост капитала: 20"))
-        assertTrue(exportRu.contains("Эффективная ставка налога с вывода капитала:"))
+        assertTrue(exportRu.contains("• Введённая ставка налога на прирост капитала: 20"))
+        assertTrue(exportRu.contains("Оценка эффективной ставки налога при выводе средств в FIRE:"))
         assertFalse(exportRu.contains("эфф."))
 
         val exportEn = AuditorAnalysisGenerator.generateExportSummary(baseInput, metrics20, AppLanguage.EN)
         assertTrue(exportEn.contains("Nominal return:"))
-        assertTrue(exportEn.contains("• Capital gains tax: 20"))
-        assertTrue(exportEn.contains("Effective capital gains tax on withdrawal:"))
+        assertTrue(exportEn.contains("• Entered capital gains tax rate: 20"))
+        assertTrue(exportEn.contains("Estimated effective FIRE withdrawal tax rate:"))
         assertFalse(exportEn.contains("eff."))
     }
 

@@ -514,9 +514,10 @@ fun InputDataScreen(
                     },
                     hintCollapsed = strings.capitalGainsTaxHintCollapsed,
                     hintExpanded = strings.capitalGainsTaxHintExpanded,
-                    instruction = strings.breakdownInstruction,
+                    instruction = strings.capitalGainsTaxInstruction,
                     categories = strings.capitalGainsTaxCategories,
-                    modifier = Modifier.padding(top = 4.dp)
+                    modifier = Modifier.padding(top = 4.dp),
+                    formula = strings.capitalGainsTaxFormula
                 )
 
                 Spacer(modifier = Modifier.height(12.dp))

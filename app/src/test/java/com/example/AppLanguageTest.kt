@@ -14,12 +14,12 @@ class AppLanguageTest {
     @Test
     fun jobLossCopyDescribesIncomeRecoveryAndShowsLostIncomeInEveryLanguage() {
         val expected = mapOf(
-            AppLanguage.RU to ("затем восстанавливается" to "Недополученный доход:"),
-            AppLanguage.EN to ("then income resumes" to "Lost income:"),
-            AppLanguage.DE to ("danach wird es wieder bezogen" to "Entgangenes Einkommen:"),
-            AppLanguage.FR to ("puis reprise des revenus" to "Revenus perdus :"),
-            AppLanguage.IT to ("poi il reddito riprende" to "Reddito perso:"),
-            AppLanguage.ES to ("luego se recuperan" to "Ingresos perdidos:")
+            AppLanguage.RU to ("затем восстанавливается" to "Возможная потеря дохода за весь период:"),
+            AppLanguage.EN to ("then resumes" to "Income at risk over the full period:"),
+            AppLanguage.DE to ("danach setzt es wieder ein" to "Möglicher Einkommensausfall über den gesamten Zeitraum:"),
+            AppLanguage.FR to ("puis rétabli" to "Perte de revenu possible sur toute la période :"),
+            AppLanguage.IT to ("poi ripristinato" to "Possibile perdita di reddito nell’intero periodo:"),
+            AppLanguage.ES to ("luego restablecidos" to "Posible pérdida de ingresos en todo el periodo:")
         )
         val lostIncome = calculateScenarioAmounts(6_000.0, 0.0, salaryIncrease20 = true).jobLoss
         assertEquals(86_400.0, lostIncome, 0.0)
@@ -30,8 +30,30 @@ class AppLanguageTest {
             val amount = Formatters.formatMoney(lostIncome, "$", language)
             val parameter = strings.scenarioJobLossParam(months)
             assertTrue(parameter.contains("12"))
+            assertTrue(parameter.contains("FIRE"))
             assertTrue(parameter.endsWith(recovery))
             assertEquals("$label $amount", strings.scenarioJobLossDesc(amount))
+        }
+    }
+
+    @Test
+    fun oneOffExpenseCopyDescribesImmediateDebtForUncoveredAmountInEveryLanguage() {
+        val debtDescriptions = mapOf(
+            AppLanguage.RU to "Непокрытый остаток становится долгом.",
+            AppLanguage.EN to "Any shortfall becomes debt.",
+            AppLanguage.DE to "Der ungedeckte Rest wird zu Schulden.",
+            AppLanguage.FR to "Le solde non couvert devient une dette.",
+            AppLanguage.IT to "La parte scoperta diventa debito.",
+            AppLanguage.ES to "La parte no cubierta se convierte en deuda."
+        )
+        val expense = calculateScenarioAmounts(6_000.0, 0.0, salaryIncrease20 = true).largeOneOffExpense
+        assertEquals(30_000.0, expense, 0.0)
+        for ((language, debtDescription) in debtDescriptions) {
+            val strings = getAppStrings(language)
+            val amount = Formatters.formatMoney(expense, "$", language)
+            val description = strings.scenarioLargeExpenseDesc(amount)
+            assertTrue("$language: $description", description.contains(amount))
+            assertTrue("$language: $description", description.endsWith(debtDescription))
         }
     }
 

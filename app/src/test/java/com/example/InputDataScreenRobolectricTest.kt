@@ -128,10 +128,13 @@ class InputDataScreenRobolectricTest {
         }
         assertFormulaExpanded("input_assets_hint", StringsRu.totalAssetsFormula)
         assertFormulaExpanded("input_investments_hint", StringsRu.realReturnFormula)
-        // Налоговая подсказка раскрывается отдельно и не содержит формулы доходности.
+        // Налоговая подсказка раскрывается отдельно и показывает свою формулу.
         val taxHint = composeRule.onNode(hasText(StringsRu.capitalGainsTaxHintCollapsed) and hasClickAction())
+        composeRule.onNodeWithText(StringsRu.capitalGainsTaxFormula, useUnmergedTree = true).assertDoesNotExist()
         taxHint.performScrollTo().performClick()
         composeRule.onNodeWithText(StringsRu.capitalGainsTaxHintExpanded, useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText(StringsRu.capitalGainsTaxInstruction, useUnmergedTree = true).assertExists()
+        composeRule.onNodeWithText(StringsRu.capitalGainsTaxFormula, useUnmergedTree = true).assertExists()
         scrollToTag("input_investments_hint")
         toggleHint("input_investments_hint")
         composeRule.onNodeWithText(StringsRu.capitalGainsTaxHintExpanded, useUnmergedTree = true).assertExists()
