@@ -118,6 +118,9 @@ object AuditorAnalysisGenerator {
     ): GroupedAuditOpinion {
         val currency = inputData.currencySymbol
         val strings = getAppStrings(lang)
+        val amounts = FinancialAssessmentAggregationInput.from(inputData, metrics)
+        val noIncome = amounts.isZeroAmount(inputData.monthlyIncome)
+        val noExpenses = amounts.isZeroAmount(inputData.monthlyExpenses)
 
         fun indicator(
             id: FinancialAssessmentId,
@@ -131,16 +134,16 @@ object AuditorAnalysisGenerator {
 
             val reason = when (id) {
                 CASH_FLOW, SAVINGS_RATE ->
-                    if (metrics.annualIncome == 0.0 && metrics.annualExpenses == 0.0) {
+                    if (noIncome && noExpenses) {
                         strings.auditUnavailableBudget
                     } else {
                         strings.auditUnavailableData
                     }
                 SAFETY_MONTHS, EMERGENCY_FUND, CFS ->
-                    if (metrics.annualExpenses == 0.0) strings.auditUnavailableExpenses else strings.auditUnavailableData
+                    if (noExpenses) strings.auditUnavailableExpenses else strings.auditUnavailableData
                 FIDELITY -> when {
                     !metrics.isAgeValid -> strings.auditUnavailableAge
-                    metrics.annualIncome == 0.0 -> strings.auditUnavailableIncome
+                    noIncome -> strings.auditUnavailableIncome
                     else -> strings.auditUnavailableData
                 }
                 else -> strings.auditUnavailableData
@@ -280,10 +283,11 @@ object AuditorAnalysisGenerator {
         }
 
         // 5. Коэффициент задолженности
-        val debtPct = metrics.debtRatio * 100.0
-        val debtRatioStatus = FinancialMetricEvaluator.getDebtRatioStatus(metrics.debtRatio)
+        val debtRatio = amounts.debtRatioAtCurrencyPrecision(metrics.debtRatio)
+        val debtPct = debtRatio * 100.0
+        val debtRatioStatus = FinancialMetricEvaluator.getDebtRatioStatus(debtRatio)
         val debtRatioAnalysis = when {
-            metrics.debtRatio == 0.0 -> indicator(
+            debtRatio == 0.0 -> indicator(
                 id = DEBT_RATIO,
                 title = strings.auditDebtRatioTitle,
                 status = debtRatioStatus,
@@ -295,7 +299,7 @@ object AuditorAnalysisGenerator {
                 status = debtRatioStatus,
                 text = String.format(Locale.ROOT,
                     strings.auditDebtRatioConservative,
-                    Formatters.formatRatio(metrics.debtRatio, lang),
+                    Formatters.formatRatio(debtRatio, lang),
                     Formatters.formatPercent(debtPct, lang)
                 )
             )
@@ -305,17 +309,17 @@ object AuditorAnalysisGenerator {
                 status = debtRatioStatus,
                 text = String.format(Locale.ROOT,
                     strings.auditDebtRatioModerate,
-                    Formatters.formatRatio(metrics.debtRatio, lang),
+                    Formatters.formatRatio(debtRatio, lang),
                     Formatters.formatPercent(debtPct, lang)
                 )
             )
-            metrics.debtRatio <= FinancialMetricEvaluator.DEBT_RATIO_TIER_CRITICAL -> indicator(
+            debtRatio <= FinancialMetricEvaluator.DEBT_RATIO_TIER_CRITICAL -> indicator(
                 id = DEBT_RATIO,
                 title = strings.auditDebtRatioTitle,
                 status = debtRatioStatus,
                 text = String.format(Locale.ROOT,
                     strings.auditDebtRatioHigh,
-                    Formatters.formatRatio(metrics.debtRatio, lang),
+                    Formatters.formatRatio(debtRatio, lang),
                     Formatters.formatPercent(debtPct, lang)
                 )
             )
@@ -325,7 +329,7 @@ object AuditorAnalysisGenerator {
                 status = debtRatioStatus,
                 text = String.format(Locale.ROOT,
                     strings.auditDebtRatioCritical,
-                    Formatters.formatRatio(metrics.debtRatio, lang),
+                    Formatters.formatRatio(debtRatio, lang),
                     if (debtPct.isFinite()) Formatters.formatPercent(debtPct - 100.0, lang) else strings.metricUnavailableValue
                 )
             )
@@ -540,7 +544,11 @@ object AuditorAnalysisGenerator {
             SAVINGS_RATE -> Formatters.formatPercent(metrics.savingsRate, lang)
             EMERGENCY_FUND -> Formatters.formatMoney(metrics.emergencyFund, currency, lang)
             SAFETY_MONTHS -> formatSafetyMonths(metrics, lang, strings)
-            DEBT_RATIO -> formatDebtRatio(metrics, lang, strings)
+            DEBT_RATIO -> formatDebtRatio(
+                FinancialAssessmentAggregationInput.from(inputData, metrics).debtRatioAtCurrencyPrecision(metrics.debtRatio),
+                lang,
+                strings
+            )
             NET_WORTH -> Formatters.formatMoney(metrics.netWorth, currency, lang)
             FIDELITY -> Formatters.formatPercent(metrics.fidelityPercent, lang)
             CFS -> Formatters.formatRatio(metrics.financialFreedomRatio, lang)
@@ -548,17 +556,22 @@ object AuditorAnalysisGenerator {
         }
     }
 
-    private fun formatSafetyMonths(metrics: CalculatedMetrics, lang: AppLanguage, strings: AppStrings): String =
+    private fun formatSafetyMonths(
+        metrics: CalculatedMetrics,
+        lang: AppLanguage,
+        strings: AppStrings,
+        noExpenses: Boolean = false
+    ): String =
         when {
-            metrics.annualExpenses == 0.0 -> strings.metricUnavailableWithoutExpenses
+            noExpenses -> strings.metricUnavailableWithoutExpenses
             metrics.scores.components[SAFETY_MONTHS].isAvailable ->
                 String.format(Locale.ROOT, strings.safetyMonthsValueFormat, Formatters.formatRatio(metrics.safetyMonths, lang))
             else -> strings.metricUnavailableValue
         }
 
-    private fun formatDebtRatio(metrics: CalculatedMetrics, lang: AppLanguage, strings: AppStrings): String {
-        val ratio = Formatters.formatRatio(metrics.debtRatio, lang)
-        return if (metrics.debtRatio == Double.POSITIVE_INFINITY) "$ratio (${strings.exportDebtWithoutAssets})" else ratio
+    private fun formatDebtRatio(debtRatio: Double, lang: AppLanguage, strings: AppStrings): String {
+        val ratio = Formatters.formatRatio(debtRatio, lang)
+        return if (debtRatio == Double.POSITIVE_INFINITY) "$ratio (${strings.exportDebtWithoutAssets})" else ratio
     }
 
     private fun formatFireTimeLine(metrics: CalculatedMetrics, lang: AppLanguage, strings: AppStrings): String {
@@ -587,6 +600,8 @@ object AuditorAnalysisGenerator {
     ): String {
         val currency = inputData.currencySymbol
         val strings = getAppStrings(lang)
+        val amounts = FinancialAssessmentAggregationInput.from(inputData, metrics)
+        val noExpenses = amounts.isZeroAmount(inputData.monthlyExpenses)
         return buildString {
             appendLine(strings.exportHeaderTitle)
             appendLine("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
@@ -597,15 +612,19 @@ object AuditorAnalysisGenerator {
             appendLine(String.format(Locale.ROOT, strings.exportFinancialAssetsLine, Formatters.formatMoney(inputData.financialAssets, currency, lang)))
             appendLine(String.format(Locale.ROOT, strings.exportPropertyAssetsLine, Formatters.formatMoney(inputData.propertyAssets, currency, lang)))
             appendLine(String.format(Locale.ROOT, strings.exportLiabilitiesLine, Formatters.formatMoney(inputData.liabilities, currency, lang)))
-            appendLine(strings.exportAgeHorizonLine(metrics.currentAge, metrics.lifeExpectancy, metrics.remainingYearsHorizon))
+            appendLine(if (metrics.isAgeValid) {
+                strings.exportAgeHorizonLine(metrics.currentAge, metrics.lifeExpectancy, metrics.remainingYearsHorizon)
+            } else {
+                strings.exportAgeHorizonUnavailableLine(metrics.lifeExpectancy)
+            })
             appendLine(String.format(Locale.ROOT, strings.exportReturnsInflationLine, Formatters.formatPercent(inputData.nominalReturnPercent, lang), Formatters.formatPercent(inputData.inflationPercent, lang)))
             appendLine(String.format(Locale.ROOT, strings.exportTaxLine, Formatters.formatPercent(inputData.capitalGainsTaxPercent, lang)))
             appendLine()
             appendLine(strings.exportSection2Title)
             appendLine(String.format(Locale.ROOT, strings.exportCashFlowLine, Formatters.formatMoney(metrics.cashFlow, currency, lang)))
             appendLine(String.format(Locale.ROOT, strings.exportSavingsRateLine, Formatters.formatPercent(metrics.savingsRate, lang)))
-            appendLine(String.format(Locale.ROOT, strings.exportEmergencyFundLine, Formatters.formatMoney(metrics.emergencyFund, currency, lang), formatSafetyMonths(metrics, lang, strings)))
-            appendLine(String.format(Locale.ROOT, strings.exportDebtRatioLine, formatDebtRatio(metrics, lang, strings)))
+            appendLine(String.format(Locale.ROOT, strings.exportEmergencyFundLine, Formatters.formatMoney(metrics.emergencyFund, currency, lang), formatSafetyMonths(metrics, lang, strings, noExpenses)))
+            appendLine(String.format(Locale.ROOT, strings.exportDebtRatioLine, formatDebtRatio(amounts.debtRatioAtCurrencyPrecision(metrics.debtRatio), lang, strings)))
             appendLine(String.format(Locale.ROOT, strings.exportNetWorthLine, Formatters.formatMoney(metrics.netWorth, currency, lang)))
             appendLine(String.format(Locale.ROOT, strings.exportRealReturnLine, Formatters.formatPercent(metrics.realReturnPercent, lang)))
             appendLine(String.format(Locale.ROOT, strings.exportEffectiveTaxLine, Formatters.formatPercent(metrics.effectiveCapitalGainsTaxRate, lang)))
@@ -618,7 +637,7 @@ object AuditorAnalysisGenerator {
             val cfs = if (cfsAvailable) Formatters.formatRatio(metrics.financialFreedomRatio, lang) else strings.metricUnavailableValue
             val cfsDesc = if (cfsAvailable) {
                 FinancialMetricEvaluator.getCfsStageDescription(metrics.financialFreedomRatio, lang)
-            } else if (metrics.annualExpenses == 0.0) strings.auditUnavailableExpenses else strings.auditUnavailableData
+            } else if (noExpenses) strings.auditUnavailableExpenses else strings.auditUnavailableData
             appendLine(String.format(Locale.ROOT, strings.exportCfsLine, cfs, cfsDesc))
             appendLine(String.format(Locale.ROOT, strings.exportFireTargetCapitalLine, Formatters.formatFireTargetCapital(metrics.retirementTargetCapital, currency, metrics.fireStatus, lang)))
             appendLine(formatFireTimeLine(metrics, lang, strings))

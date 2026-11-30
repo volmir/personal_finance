@@ -700,6 +700,9 @@ val StringsEn: AppStrings = object : AppStrings {
     override val exportPropertyAssetsLine: String = "• Real estate / property: %1${'$'}s"
     override val exportLiabilitiesLine: String = "• Liabilities (debts): %1${'$'}s"
     override val exportAgeHorizonLine: (age: Int, lifeExpectancy: Int, horizon: Int) -> String = { age, lifeExpectancy, horizon -> "• Age: $age yrs (life expectancy: $lifeExpectancy yrs, horizon: $horizon yrs)" }
+    override val exportAgeHorizonUnavailableLine: (Int) -> String = { lifeExpectancy ->
+        "• Age: $metricUnavailableValue (life expectancy: $lifeExpectancy years, horizon: $metricUnavailableValue)"
+    }
     override val exportReturnsInflationLine: String = "• Nominal return: %1${'$'}s | Inflation: %2${'$'}s"
     override val exportTaxLine: String = "• Capital gains tax: %1${'$'}s"
 

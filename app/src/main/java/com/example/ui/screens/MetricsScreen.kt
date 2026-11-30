@@ -46,6 +46,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.data.model.CalculatedMetrics
 import com.example.data.model.FinancialInputData
+import com.example.domain.FinancialAssessmentAggregationInput
 import com.example.domain.FinancialMetricEvaluator
 import com.example.domain.model.AuditIndicatorStatus
 import com.example.ui.components.ExportResultsButton
@@ -79,7 +80,8 @@ fun MetricsScreen(
     val filterScrollState = rememberSaveable(saver = ScrollState.Saver) { ScrollState(0) }
     // Состояние принадлежит показателю, даже когда фильтр исключает его из LazyColumn.
     var expandedMetrics by rememberSaveable { mutableStateOf(setOf<String>()) }
-    val noExpenses = inputData.monthlyExpenses == 0.0
+    val amounts = FinancialAssessmentAggregationInput.from(inputData, metrics)
+    val noExpenses = amounts.isZeroAmount(inputData.monthlyExpenses)
     val reserveColor = if (noExpenses) {
         MaterialTheme.colorScheme.onSurfaceVariant
     } else {
@@ -279,13 +281,15 @@ fun MetricsScreen(
         // 5. Коэффициент задолженности
         if (selectedCategory == MetricFilterCategory.ALL || selectedCategory == MetricFilterCategory.CAPITAL_RISKS) {
             item(key = "debt_ratio") {
+                val debtRatio = amounts.debtRatioAtCurrencyPrecision(metrics.debtRatio)
+                val debtStatus = FinancialMetricEvaluator.getDebtRatioStatus(debtRatio)
                 MetricCard(
                     title = strings.metricDebtRatioTitle,
                     expanded = "debt_ratio" in expandedMetrics,
                     onExpandedChange = { expanded ->
                         expandedMetrics = if (expanded) expandedMetrics + "debt_ratio" else expandedMetrics - "debt_ratio"
                     },
-                    value = Formatters.formatRatio(metrics.debtRatio, lang),
+                    value = Formatters.formatRatio(debtRatio, lang),
                     formula = strings.metricDebtRatioFormula,
                     description = strings.metricDebtRatioDesc(
                         strings.formatDebtRatioThreshold(FinancialMetricEvaluator.DEBT_RATIO_ZERO_THRESHOLD),
@@ -294,8 +298,8 @@ fun MetricsScreen(
                         strings.formatDebtRatioThreshold(FinancialMetricEvaluator.DEBT_RATIO_TIER_CRITICAL)
                     ),
                     icon = Icons.Default.AccountBalanceWallet,
-                    highlightColor = StatusColors.getColor(FinancialMetricEvaluator.getDebtRatioStatus(metrics.debtRatio)),
-                    subValue = when (FinancialMetricEvaluator.getDebtRatioStatus(metrics.debtRatio)) {
+                    highlightColor = StatusColors.getColor(debtStatus),
+                    subValue = when (debtStatus) {
                         AuditIndicatorStatus.POSITIVE -> strings.metricDebtRatioLowSub
                         AuditIndicatorStatus.NEUTRAL -> strings.debtComment1(
                             strings.formatDebtRatioThreshold(FinancialMetricEvaluator.DEBT_RATIO_POSITIVE_THRESHOLD),

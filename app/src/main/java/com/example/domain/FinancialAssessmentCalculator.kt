@@ -94,6 +94,12 @@ data class FinancialAssessmentAggregationInput(
     fun isPositiveAmount(value: Double): Boolean =
         value.isFinite() && roundedAmount(value).signum() > 0
 
+    // Исходный коэффициент может быть бесконечным из-за остатка долга меньше точности валюты.
+    internal fun debtRatioAtCurrencyPrecision(rawRatio: Double): Double =
+        if (rawRatio == Double.POSITIVE_INFINITY && isZeroAmount(totalAssets) && isZeroAmount(liabilities)) {
+            0.0
+        } else rawRatio
+
     val isAllZero: Boolean
         get() = isZeroAmount(monthlyIncome) &&
             isZeroAmount(monthlyExpenses) &&
@@ -104,6 +110,9 @@ data class FinancialAssessmentAggregationInput(
         BigDecimal.valueOf(value).setScale(currencyFractionDigits, RoundingMode.HALF_UP)
 
     companion object {
+        fun from(source: FinancialInputData, metrics: CalculatedMetrics): FinancialAssessmentAggregationInput =
+            from(FinancialAssessmentInput.from(source, metrics))
+
         fun from(input: FinancialAssessmentInput): FinancialAssessmentAggregationInput =
             FinancialAssessmentAggregationInput(
                 netWorth = input.netWorth,
@@ -125,9 +134,15 @@ object FinancialAssessmentCalculator {
     fun calculate(source: FinancialInputData, metrics: CalculatedMetrics): FinancialAssessmentComponents =
         calculate(FinancialAssessmentInput.from(source, metrics))
 
-    fun calculate(input: FinancialAssessmentInput): FinancialAssessmentComponents {
-        val hasIncome = input.monthlyIncome.isFinite() && input.monthlyIncome > 0.0
-        val hasExpenses = input.monthlyExpenses.isFinite() && input.monthlyExpenses > 0.0
+    fun calculate(input: FinancialAssessmentInput): FinancialAssessmentComponents =
+        calculate(input, FinancialAssessmentAggregationInput.from(input))
+
+    private fun calculate(
+        input: FinancialAssessmentInput,
+        amounts: FinancialAssessmentAggregationInput
+    ): FinancialAssessmentComponents {
+        val hasIncome = amounts.isPositiveAmount(input.monthlyIncome)
+        val hasExpenses = amounts.isPositiveAmount(input.monthlyExpenses)
         val noBudgetData = !hasIncome && !hasExpenses
 
         val cashFlowScore = if (noBudgetData) {
@@ -136,7 +151,7 @@ object FinancialAssessmentCalculator {
             FinancialMetricEvaluator.getCashFlowScore(
                 cashFlow = input.cashFlow,
                 savingsRate = input.savingsRate,
-                monthlyIncome = input.monthlyIncome
+                monthlyIncome = if (hasIncome) input.monthlyIncome else 0.0
             )
         }
 
@@ -153,11 +168,10 @@ object FinancialAssessmentCalculator {
             null
         }
 
+        val debtRatio = amounts.debtRatioAtCurrencyPrecision(input.debtRatio)
         val debtRatioScore = when {
-            input.debtRatio.isNaN() -> null
-            input.debtRatio == Double.NEGATIVE_INFINITY -> null
-            input.debtRatio < 0.0 -> null
-            else -> FinancialMetricEvaluator.getDebtRatioScore(input.debtRatio)
+            debtRatio.isNaN() || debtRatio < 0.0 -> null
+            else -> FinancialMetricEvaluator.getDebtRatioScore(debtRatio)
         }
 
         val netWorthScore = FinancialMetricEvaluator.getNetWorthScore(
@@ -165,11 +179,13 @@ object FinancialAssessmentCalculator {
             totalAssets = input.totalAssets
         )
 
-        val fidelityScore = FinancialMetricEvaluator.getFidelityScore(
-            capital = input.fidelityCapital,
-            target = input.fidelityTarget,
-            isAgeValid = input.isAgeValid
-        )
+        val fidelityScore = if (hasIncome) {
+            FinancialMetricEvaluator.getFidelityScore(
+                capital = input.fidelityCapital,
+                target = input.fidelityTarget,
+                isAgeValid = input.isAgeValid
+            )
+        } else null
 
         val cfsScore = if (hasExpenses && input.cfs.isFinite()) {
             FinancialMetricEvaluator.getCfsScore(input.cfs)
@@ -195,11 +211,10 @@ object FinancialAssessmentCalculator {
     }
 
     /** Полный результат: компоненты, группы, покрытие, cap и итог. */
-    fun assess(input: FinancialAssessmentInput): FinancialAssessmentResult =
-        aggregate(
-            components = calculate(input),
-            input = FinancialAssessmentAggregationInput.from(input)
-        )
+    fun assess(input: FinancialAssessmentInput): FinancialAssessmentResult {
+        val amounts = FinancialAssessmentAggregationInput.from(input)
+        return aggregate(calculate(input, amounts), amounts)
+    }
 
     /**
      * Двухуровневая агрегация по спецификации: сначала доступные веса внутри

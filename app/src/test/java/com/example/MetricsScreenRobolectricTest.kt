@@ -199,6 +199,17 @@ class MetricsScreenRobolectricTest {
         assertValue(strings.metricCashFlowTitle, Formatters.formatMoney(0.0, base.currencySymbol, lang), cashFlowColor)
         assertValue(strings.metricSavingsRateTitle, Formatters.formatPercent(0.0, lang), savingsColor)
 
+        composeRule.runOnIdle { input.value = base.copy(currencySymbol = "¥", monthlyExpenses = 0.4) }
+        assertValue(strings.metricEmergencyFundTitle, "12 000 ¥", neutralColor)
+        assertValue(strings.metricSafetyMonthsTitle, unavailable, neutralColor)
+        assertValue(strings.metricCfsTitle, unavailable, neutralColor)
+
+        composeRule.runOnIdle {
+            input.value = input.value.copy(liquidAssets = 0.0, financialAssets = 0.0, propertyAssets = 0.0, liabilities = 0.4)
+        }
+        val noDebtColor = StatusColors.getTextColor(FinancialMetricEvaluator.getDebtRatioStatus(0.0), darkTheme = false)
+        assertValue(strings.metricDebtRatioTitle, "0,00", noDebtColor)
+
         composeRule.runOnIdle { input.value = base }
         val reserveColor = StatusColors.getTextColor(
             FinancialMetricEvaluator.getSafetyMonthsStatus(baseMetrics.safetyMonths), darkTheme = false

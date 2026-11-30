@@ -557,6 +557,7 @@ interface AppStrings {
     val exportPropertyAssetsLine: String
     val exportLiabilitiesLine: String
     val exportAgeHorizonLine: (age: Int, lifeExpectancy: Int, horizon: Int) -> String
+    val exportAgeHorizonUnavailableLine: (lifeExpectancy: Int) -> String
     val exportReturnsInflationLine: String
     val exportTaxLine: String
 

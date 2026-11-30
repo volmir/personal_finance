@@ -182,6 +182,64 @@ class FinancialAssessmentExportTest {
         }
     }
 
+    @Test
+    fun `exports retain the reserve and disclose unavailable scores for expenses below half a yen`() {
+        val input = base.copy(currencySymbol = "¥", monthlyExpenses = 0.4)
+        val metrics = FinanceCalculator.calculate(input, today = today)
+        for (lang in AppLanguage.entries) {
+            val strings = getAppStrings(lang)
+            val fund = Formatters.formatMoney(55_000.0, "¥", lang)
+            val report = AuditorAnalysisGenerator.generateScoreReport(input, metrics, lang)
+            val results = AuditorAnalysisGenerator.generateExportSummary(input, metrics, lang)
+            val audit = AuditorAnalysisGenerator.generate(input, metrics, lang).toFormattedShareText(input, metrics, lang)
+
+            assertTrue("• ${strings.auditEmergencyFundTitle} — ${strings.scoreUnavailable} · $fund" in report.lineSequence())
+            assertTrue("• ${strings.auditSafetyMonthsTitle} — ${strings.scoreUnavailable} · —" in report.lineSequence())
+            assertTrue("• ${strings.auditCfsTitle} — ${strings.scoreUnavailable}" in results.lineSequence())
+            assertTrue(format(strings.exportEmergencyFundLine, fund, strings.metricUnavailableWithoutExpenses) in results.lineSequence())
+            assertTrue(format(strings.exportCfsLine, "—", strings.auditUnavailableExpenses) in results.lineSequence())
+            assertTrue("$fund. ${strings.auditUnavailableExpenses}" in audit.lineSequence())
+            assertTrue(strings.auditAssessmentCoverage(50) in report.lineSequence())
+            assertTrue(strings.auditAssessmentCoverage(50) in results.lineSequence())
+            assertFalse(strings.auditAssessmentCoverage(50) in audit.lineSequence())
+        }
+    }
+
+    @Test
+    fun `results export preserves life expectancy when age and horizon are unavailable`() {
+        val input = base.copy(birthDate = "invalid", lifeExpectancy = 82)
+        val metrics = FinanceCalculator.calculate(input, today = today)
+        val expected = mapOf(
+            AppLanguage.EN to "• Age: — (life expectancy: 82 years, horizon: —)",
+            AppLanguage.RU to "• Возраст: — (дожитие: 82 года, горизонт: —)",
+            AppLanguage.DE to "• Alter: — (Lebenserwartung: 82 Jahre, Horizont: —)",
+            AppLanguage.FR to "• Âge : — (espérance : 82 ans, horizon : —)",
+            AppLanguage.IT to "• Età: — (aspettativa: 82 anni, orizzonte: —)",
+            AppLanguage.ES to "• Edad: — (esperanza: 82 años, horizonte: —)"
+        )
+        for (lang in AppLanguage.entries) {
+            val results = AuditorAnalysisGenerator.generateExportSummary(input, metrics, lang)
+            assertTrue("$lang: age and horizon must be unavailable", expected.getValue(lang) in results.lineSequence())
+        }
+    }
+
+    @Test
+    fun `a liability below half a yen without assets is exported as zero debt`() {
+        val input = base.copy(currencySymbol = "¥", liquidAssets = 0.0,
+            financialAssets = 0.0, propertyAssets = 0.0, liabilities = 0.4)
+        val metrics = FinanceCalculator.calculate(input, today = today)
+        val lang = AppLanguage.RU
+        val strings = getAppStrings(lang)
+        val report = AuditorAnalysisGenerator.generateScoreReport(input, metrics, lang)
+        val results = AuditorAnalysisGenerator.generateExportSummary(input, metrics, lang)
+        val audit = AuditorAnalysisGenerator.generate(input, metrics, lang).toFormattedShareText(input, metrics, lang)
+
+        assertTrue("• ${strings.auditDebtRatioTitle} — ${strings.scoreSlashOutOfTen("10")} · 0,00" in report.lineSequence())
+        assertTrue(format(strings.exportLiabilitiesLine, "0 ¥") in results.lineSequence())
+        assertTrue(format(strings.exportDebtRatioLine, "0,00") in results.lineSequence())
+        assertTrue(strings.auditDebtRatioZero in audit.lineSequence())
+    }
+
     private fun titles(strings: AppStrings) = listOf(
         strings.auditCashFlowTitle,
         strings.auditSavingsRateTitle,

@@ -591,4 +591,25 @@ class FinancialAssessmentCalculatorTest {
         assertEquals(0, result.scoreOf(FinancialAssessmentId.CASH_FLOW))
         assertEquals(5, result.scoreOf(FinancialAssessmentId.NET_WORTH))
     }
+
+    @Test
+    fun `expenses below half a yen are unavailable for assessment only`() {
+        val source = FinancialInputData(currencySymbol = "¥", monthlyExpenses = 0.4)
+        val metrics = FinanceCalculator.calculate(source, today = fixedToday)
+
+        assertEquals(55_000.0 / 0.4, metrics.safetyMonths, 0.0)
+        assertEquals(155_000.0 / (0.4 * 12), metrics.financialFreedomRatio, 0.0)
+        val scores = metrics.scores
+        assertNull(scores.components.scoreOf(FinancialAssessmentId.EMERGENCY_FUND))
+        assertNull(scores.components.scoreOf(FinancialAssessmentId.SAFETY_MONTHS))
+        assertNull(scores.components.scoreOf(FinancialAssessmentId.CFS))
+        assertEquals(50, scores.coveragePercent)
+        assertEquals(6.0, scores.totalScore!!, 0.0)
+
+        for (input in listOf(source.copy(monthlyExpenses = 0.5), source.copy(currencySymbol = "€"))) {
+            val available = FinanceCalculator.calculate(input, today = fixedToday).scores
+            assertEquals(100, available.coveragePercent)
+            assertEquals(8.8, available.totalScore!!, 0.0)
+        }
+    }
 }

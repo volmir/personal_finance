@@ -1,5 +1,6 @@
 package com.example.data.model
 
+import com.example.domain.model.FinancialAssessmentId
 import com.example.domain.model.FinancialAssessmentResult
 
 data class FinancialInputData(
@@ -73,7 +74,7 @@ data class CalculatedMetrics(
 ) {
     val fidelityRatio: Double get() = com.example.domain.FinancialMetricEvaluator.calculateFidelityRatio(fidelityCapital, fidelityTarget)
     val fidelityPercent: Double get() = com.example.domain.FinancialMetricEvaluator.calculateFidelityPercent(fidelityCapital, fidelityTarget)
-    val isFidelityAvailable: Boolean get() = isAgeValid && fidelityTarget > 0.0
+    val isFidelityAvailable: Boolean get() = scores.components[FinancialAssessmentId.FIDELITY].isAvailable
 }
 
 data class TrajectoryPoint(

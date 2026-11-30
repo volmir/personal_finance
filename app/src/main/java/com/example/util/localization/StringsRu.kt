@@ -702,6 +702,9 @@ val StringsRu: AppStrings = object : AppStrings {
     override val exportPropertyAssetsLine: String = "• Недвижимость / имущество: %1${'$'}s"
     override val exportLiabilitiesLine: String = "• Пассивы (долги): %1${'$'}s"
     override val exportAgeHorizonLine: (age: Int, lifeExpectancy: Int, horizon: Int) -> String = { age, lifeExpectancy, horizon -> "• Возраст: $age ${plural(age, yearPluralForms)} (дожитие: $lifeExpectancy ${plural(lifeExpectancy, yearPluralForms)}, горизонт: $horizon ${plural(horizon, yearPluralForms)})" }
+    override val exportAgeHorizonUnavailableLine: (Int) -> String = { lifeExpectancy ->
+        "• Возраст: $metricUnavailableValue (дожитие: $lifeExpectancy ${plural(lifeExpectancy, yearPluralForms)}, горизонт: $metricUnavailableValue)"
+    }
     override val exportReturnsInflationLine: String = "• Номинальная доходность: %1${'$'}s | Инфляция: %2${'$'}s"
     override val exportTaxLine: String = "• Налог на прирост капитала: %1${'$'}s"
 

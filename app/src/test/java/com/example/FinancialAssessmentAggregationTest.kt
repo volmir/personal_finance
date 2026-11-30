@@ -340,6 +340,12 @@ class FinancialAssessmentAggregationTest {
         val result = metrics.scores
         assertNull(result.totalScore)
         assertEquals(FinancialAssessmentUnavailableReason.ALL_ZERO_INPUT, result.unavailableReason)
+        assertEquals(15, result.coveragePercent)
+        assertNull(result.components.scoreOf(FinancialAssessmentId.CASH_FLOW))
+        assertNull(result.components.scoreOf(FinancialAssessmentId.SAVINGS_RATE))
+        assertNull(result.components.scoreOf(FinancialAssessmentId.FIDELITY))
+        assertEquals(10, result.components.scoreOf(FinancialAssessmentId.DEBT_RATIO))
+        assertEquals(Double.POSITIVE_INFINITY, metrics.debtRatio, 0.0)
     }
 
     @Test
