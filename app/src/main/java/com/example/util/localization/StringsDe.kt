@@ -394,8 +394,6 @@ val StringsDe: AppStrings = object : AppStrings {
     override val scoresShareReportChooser: String = "Bericht teilen"
     override val scoresGaugeOutOf: (max: Int) -> String = { max -> "von $max" }
     override val scoresTotalResult: (score: String) -> String = { score -> "Gesamtergebnis: $score von 10" }
-    override val scoresBreakdownTitle: String = "Punkteübersicht"
-    override val scoreValuePrefix: String = "Wert: "
     override val scoreOutOfTen: (score: Int) -> String = { score -> "$score von 10" }
     override val scoreSlashOutOfTen: (score: String) -> String = { score -> "$score / 10" }
     override val savingsRateScoreComment: (rate: Double, sr: String, positiveThreshold: String) -> String = { rate, sr, positiveThreshold ->
@@ -413,10 +411,7 @@ val StringsDe: AppStrings = object : AppStrings {
             else -> "Minimum ${neutral}–${positive} Monate, Ideal ${excellent}+ Monate. Unzureichender Puffer ($monthsText), erhöhtes finanzielles Risiko."
         }
     }
-    override val debtComment0: (String, String) -> String = { zero, positive -> "$zero – $positive: Hervorragende Stabilität, Vermögen fast vollständig durch Eigenkapital finanziert." }
     override val debtComment1: (String, String) -> String = { positive, neutral -> "$positive – $neutral: Ausgewogener Verschuldungsgrad, beherrschbare Verbindlichkeiten." }
-    override val debtComment2: (String, String) -> String = { neutral, critical -> "$neutral – $critical: Erhöhtes Risiko, erhebliche Abhängigkeit von Fremdkapital." }
-    override val debtComment3: (String) -> String = { critical -> "Über $critical: Kritisches Risiko, Gesamtschulden übersteigen das Vermögen." }
 
     override val auditorOpinionTitle: String = "Auditoren-Gutachten"
     override val auditorOpinionSubtitle: (count: Int) -> String = { count -> "Kennzahlen im Audit: $count" }
@@ -719,10 +714,6 @@ val StringsDe: AppStrings = object : AppStrings {
 
     override val exportSection3Title: String = "3. Punkteübersicht:"
     override val exportScoreTotalLine: String = "• Gesamtpunktzahl: %1${'$'}s"
-    override val exportScoreSavingsRateLine: String = "• Sparquote: %1${'$'}s"
-    override val exportScoreSafetyMonthsLine: String = "• Notfallpuffer: %1${'$'}s"
-    override val exportScoreDebtRatioLine: String = "• Schuldenlast: %1${'$'}s"
-    override val exportScoreCfsLine: String = "• Finanzielle Freiheit: %1${'$'}s"
 
     override val exportSection4Title: String = "4. Finanzielle Freiheit, FIRE:"
     override val exportCfsLine: String = "• CFS: %1${'$'}s (%2${'$'}s)"

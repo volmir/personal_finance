@@ -48,7 +48,7 @@ Personal Finance & FIRE Audit — offline Android app (Kotlin, Jetpack Compose, 
 - Fidelity benchmark compares liquid + financial assets minus debts not covered by property: `max(0, liabilities - property)`. Multiplier interpolation between benchmark ages stays; 0.5x up to age 25.
 - FIRE start capital is investable assets adjusted for uncovered debts (same formula as the Fidelity capital).
 - Net worth status rule (`>= 50% of assets` is positive) lives in `FinancialMetricEvaluator` and is used on Input, Metrics and Audit.
-- Согласованные правила комплексной оценки, включая девять показателей, веса, доступность, агрегацию, cap, статусы и экспорт, закреплены в [методике финансовой оценки](docs/financial-assessment-methodology.md). В FA-* не менять остальные frozen decisions из этого раздела.
+- Комплексная оценка в рабочей 1.0.3 использует девять показателей: восемь с весами в четырёх группах и реальную доходность как отдельный параметр прогноза. Доступность, нормализация, покрытие, cap, статусы и три экспорта закреплены в [методике финансовой оценки](docs/financial-assessment-methodology.md). Опубликованная v1.0.2 использует прежнюю методику. В FA-* не менять остальные frozen decisions из этого раздела.
 - Yen (¥) amounts are shown and entered as whole numbers.
 - Simulation badge in the FIRE hero card sits to the right of "До пенсии осталось", only while simulating.
 - The simulator never changes the saved base input; the Audit and export always use base metrics.
@@ -60,14 +60,16 @@ Source root: `app/src/main/java/com/example/`
 
 | Path | Responsibility |
 |---|---|
-| `data/model/FinancialData.kt` | `FinancialInputData`, `CalculatedMetrics`, `FinancialScores`, `FireStatus`, `MetricStatus`, `TrajectoryPoint` |
+| `data/model/FinancialData.kt` | `FinancialInputData`, `CalculatedMetrics` (including `scores: FinancialAssessmentResult`), `FireStatus`, `MetricStatus`, `TrajectoryPoint` |
 | `data/repository/LocalPreferencesManager.kt` | SharedPreferences persistence (input, simulation state, tab, language) |
-| `domain/FinanceCalculator.kt` | `FinancialInputLimits`, `FinanceCalculator.calculate(...)`: all base metrics, scores, Fidelity, FIRE call |
+| `domain/FinanceCalculator.kt` | `FinancialInputLimits`, `FinanceCalculator.calculate(...)`: base metrics and Fidelity, calls to assessment and FIRE |
+| `domain/model/FinancialAssessment.kt` | `FinancialAssessmentId`, `FinancialAssessmentGroup`, `FinancialAssessmentResult` |
+| `domain/FinancialAssessmentCalculator.kt` / `FinancialAssessmentSummaryGenerator.kt` | Component scoring and aggregation / localized qualitative summary |
 | `domain/FinancialMetricEvaluator.kt` | **Only place for thresholds** and status/score tiers of every metric |
 | `domain/ProjectionEngine.kt` | FIRE math: accumulation, required capital, tax factor, bisection for years to retirement, trajectory |
 | `domain/ScenarioConstants.kt` | Scenario constants and shared scenario amount calculations |
 | `domain/SimulatorScaleCalculator.kt` | Slider ranges and steps for the FIRE simulator |
-| `domain/AuditorAnalysisGenerator.kt` | Audit texts grouped into positive / neutral / negative, export summary |
+| `domain/AuditorAnalysisGenerator.kt` | Audit texts grouped into positive / neutral / negative / unavailable, three base-data exports |
 | `ui/MainViewModel.kt` | State (`inputData`, `metrics`, `fireSimulation`, `simulatedMetrics`, trajectories), debounced save, scenario logic (`recalculateSimulation`) |
 | `ui/FinanceApp.kt` | Navigation, wiring of screens, language from system locale |
 | `ui/screens/` | `InputDataScreen`, `MetricsScreen`, `AuditScoreScreen`, `FireRetirementScreen` |
@@ -89,6 +91,7 @@ Screens read base `metrics`; the FIRE tab shows `simulatedMetrics` while `isSimu
 ## 4. Single sources of truth (never duplicate)
 
 - Status and score thresholds: `FinancialMetricEvaluator`. `StatusColors`, `ScoreColorEvaluator`, `AuditorAnalysisGenerator`, screens and strings must call it, not copy numbers.
+- Assessment weights and component order: `FinancialAssessmentId` and `FinancialAssessmentGroup`. Consume the single `CalculatedMetrics.scores` result in the badge, audit and exports.
 - Input limits: `FinancialInputLimits`. Scenario numbers: `ScenarioConstants`. Slider bounds: `SimulatorScaleCalculator`.
 - Capital for Fidelity/FIRE: one formula (liquid + financial − `max(0, liabilities − property)`).
 - Money display: `Formatters.formatMoney` and `Formatters.currencyFractionDigits`; do not format money by hand.
@@ -105,7 +108,7 @@ Screens read base `metrics`; the FIRE tab shows `simulatedMetrics` while `isSimu
 ## 6. Numbers and tests: pitfalls specific to this codebase
 
 - Money is `Double`. Avoid `== 0.0` on sums of money; round to currency precision before comparing.
-- Total score is a weighted sum; compute in integer hundredths, otherwise float error moves values across the 3.5 / 7.0 borders.
+- Aggregate the total as exact fractions with normalization within groups and across available groups. Apply the cap before rounding HALF_UP to one decimal, then select the status from the rounded total.
 - Displayed rounding must agree with status: a value shown as "7,0" must not be colored as below 7.
 - Slider state must always lie within the current `SimulatorScaleCalculator` ranges after any input, scenario or preference change.
 - Persisted values are untrusted: clamp on load (no NaN, Infinity, out-of-range numbers).
@@ -199,7 +202,7 @@ Order for multi-step plans: numeric foundation (rounding, score) → status/text
 
 ## 9. Known open defects (remove a line when fixed)
 
-Verification of the published release is recorded in `docs/release-readiness-1.0.2.md`; preparation checks and remaining publication steps for the working version are in `docs/release-prep-1.0.3.md`. The former total-score rounding defect is covered by `FinanceCalculatorTest` boundary regressions and is no longer an open item.
+Verification of the published release is recorded in `docs/release-readiness-1.0.2.md`; preparation checks and remaining publication steps for the working version are in `docs/release-prep-1.0.3.md`. The former total-score rounding defect is covered by `FinancialAssessmentAggregationTest` boundary regressions.
 
 ## 10. Release and F-Droid
 

@@ -68,11 +68,16 @@ The application is structured into 4 cohesive functional tabs:
 Cash flow and savings rate equal to zero are negative indicators. A zero net worth is neutral; positive net worth is positive when it represents at least 50% of total assets. Fidelity is unavailable when the birth date is invalid or its income-based target is zero. Further boundary rules are documented in [APP_DESCRIPTION.md](./APP_DESCRIPTION.md).
 
 ### 3. Scores & Auditor Opinion
-- **Financial Health Score:** The working version calculates an overall score from **0 to 10** across four groups with weights of 25% for budget, 25% for reserves, 15% for debt, and 35% for capital. Real return is a forecast assumption outside the total. See the [assessment methodology](docs/financial-assessment-methodology.md).
-- **Component Progress Indicators:** Individual ratings for each key pillar.
-- **Automated Auditor Opinion:** Qualitative analysis classifying indicators into **Positive (🟢)**, **Neutral (🟡)**, and **Risk/Negative (🔴)** zones.
-- **Shareable Reports:** Generate and share the financial summary and auditor opinion using Android's share menu.
-- **Score Rules:** The total is rounded to one decimal place before its status is selected. The 6.0 cap applies to negative net worth or liabilities without assets. All-zero financial data gives an unavailable total.
+
+The assessment below is implemented in the working version **1.0.3**. The published **v1.0.2** uses the earlier scoring method. The underlying metric formulas above still apply.
+
+- **Financial health score.** Nine audit indicators use a 0–10 scale. Eight contribute to the total in four groups: budget (25%), reserve (25%), debt (15%), and capital (35%). Real return is shown separately as a forecast assumption.
+- **Availability and coverage.** Each group averages its available components by weight. If a group is unavailable, the total is normalized over the remaining groups. Coverage is the sum of the original weights of available components. The total is unavailable when income, expenses, assets and liabilities are all zero or when no group can be scored.
+- **Score and status.** Negative net worth or debt without assets limits the total to 6.0. The total is rounded HALF_UP to one decimal. It is red below 3.5, yellow from 3.5 to below 7.0, and green from 7.0, with the excellent rating starting at 8.5. Component scores use red for 0–4, yellow for 5–7, and green for 8–10.
+- **Audit screen.** The overall card, gauge and top-bar badge use the same score. Each indicator card shows its own score or explains why it is unavailable. The screen shows coverage for a partial total and offers an expandable methodology with the component weights.
+- **Three exports.** Android's share menu handles the numeric assessment, the qualitative financial audit, and the full results with inputs, metrics and FIRE. All three use base inputs and run locally. See the [assessment methodology](docs/financial-assessment-methodology.md).
+
+The score is an author-defined heuristic. Several indicators are correlated, Fidelity is a general age-and-income benchmark, and a planned drawdown can still lower the budget score. CFS includes property, while the separate FIRE projection uses investable capital.
 
 ### 4. FIRE & Pension Simulator
 - **FIRE Method:** Projects capital accumulation and drawdown through the selected life-expectancy age at a constant real return. Target capital is calculated as the present value of future expenses; the 4% rule and Trinity Study are not used.

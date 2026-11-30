@@ -213,16 +213,11 @@ interface AppStrings {
     val scoresShareReportChooser: String
     val scoresGaugeOutOf: (max: Int) -> String
     val scoresTotalResult: (score: String) -> String
-    val scoresBreakdownTitle: String
-    val scoreValuePrefix: String
     val scoreOutOfTen: (score: Int) -> String
     val scoreSlashOutOfTen: (score: String) -> String
     val savingsRateScoreComment: (rate: Double, sr: String, positiveThreshold: String) -> String
     val safetyMonthsScoreComment: (months: Double, monthsText: String, neutralThreshold: String, positiveThreshold: String, excellentThreshold: String) -> String
-    val debtComment0: (zero: String, positiveThreshold: String) -> String
     val debtComment1: (positiveThreshold: String, neutralThreshold: String) -> String
-    val debtComment2: (neutralThreshold: String, criticalThreshold: String) -> String
-    val debtComment3: (criticalThreshold: String) -> String
 
     val auditorOpinionTitle: String
     val auditorOpinionSubtitle: (count: Int) -> String
@@ -577,10 +572,6 @@ interface AppStrings {
 
     val exportSection3Title: String
     val exportScoreTotalLine: String
-    val exportScoreSavingsRateLine: String
-    val exportScoreSafetyMonthsLine: String
-    val exportScoreDebtRatioLine: String
-    val exportScoreCfsLine: String
 
     val exportSection4Title: String
     val exportCfsLine: String

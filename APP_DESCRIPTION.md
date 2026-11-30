@@ -44,13 +44,22 @@ The app calculates nine metrics:
 
 Values are accompanied by color-coded assessments and brief explanations. Metric formulas expand on tap, and the information control sits next to the value.
 
-Cash flow and savings rate of zero are negative indicators. Net worth of zero is neutral; positive net worth is positive when it is at least 50% of total assets, and otherwise neutral. Fidelity is positive at 100% of its target or above, neutral from 70% up to but excluding 100%, and negative below 70%. Unavailable Fidelity values are shown as `—` and omitted from the audit.
+Cash flow and savings rate of zero are negative indicators in the metrics view. Net worth of zero is neutral. Positive net worth is positive when it is at least 50% of total assets and otherwise neutral. Fidelity is positive at 100% of its target or above, neutral from 70% up to but excluding 100%, and negative below 70%. When Fidelity is unavailable, the audit explains the missing prerequisite.
 
-Zero denominators have explicit boundary rules. With no income, savings rate is −100% for a deficit and 0% otherwise. With no assets, debt ratio is unavailable and negative when liabilities exist, and 0 otherwise. With no expenses, positive emergency reserves use 12 safety months; a zero reserve uses 0. With zero annual expenses, CFS is 30 for positive net worth, −1 for negative net worth, and 0 for zero net worth. These conventions do not establish readiness for retirement.
+Zero denominators have explicit boundary rules. With no income, savings rate is −100% for a deficit and 0% otherwise. With no assets, debt ratio is positive infinity when liabilities exist, a critical case worth 0 points, and 0 when there are no liabilities. With zero expenses, the underlying formulas still produce 12 safety months for a positive reserve and 0 for a zero reserve. They produce CFS values of 30, −1 or 0 according to the sign of net worth. The metrics screen shows safety months and CFS as unavailable in this case and still displays the emergency fund amount.
 
 ### 3. Analysis
 
-The overall financial health score ranges from 0 to 10. The assessment weights budget at 25%, reserves at 25%, debt at 15%, and capital at 35%. The [methodology](docs/financial-assessment-methodology.md) defines the component weights and how available scores are combined. Real return contributes only to the forecast. An all-zero financial profile has no total score. The screen shows the overall score, component ratings, and an assessment generated from the metrics, with positive, neutral, and negative signals. The summary and full assessment can be shared through Android's system share menu. Component scores appear in one compact card. Model assumptions and the disclaimer expand independently. The score export includes the brief assessment below the total score and uses the localized app name.
+The working version scores nine indicators on a 0–10 integer scale. Eight contribute to the total.
+
+| Group | Group weight | Component weights |
+| --- | ---: | --- |
+| Budget | 25% | Cash flow 5%, savings rate 20% |
+| Reserve | 25% | Emergency fund 5%, safety months 20% |
+| Debt | 15% | Debt ratio 10%, net worth 5% |
+| Capital | 35% | Fidelity 10%, CFS 25% |
+
+Real return receives a separate forecast rating with zero weight. Each group averages the available component scores using their weights. The group keeps its original weight unless all its components are unavailable, in which case the total is normalized over the remaining groups. Coverage is the sum of the original weights of the available components. The total is unavailable when income, expenses, assets and liabilities are all zero or when no group is available. See the [assessment methodology](docs/financial-assessment-methodology.md).
 
 With positive expenses, CFS stages follow inclusive lower and exclusive upper bounds. The CFS and reserve scores are unavailable when expenses are zero.
 
@@ -64,7 +73,15 @@ With positive expenses, CFS stages follow inclusive lower and exclusive upper bo
 | CFS >= 15 and < 30 | 9 | Positive |
 | CFS >= 30 | 10 | Positive |
 
-The total is rounded to one decimal place before its color/status is selected: positive at 7.0 or above, neutral from 3.5 up to but excluding 7.0, and negative below 3.5. A negative net worth or liabilities without assets caps the total at 6.0. A neutral CFS can coexist with a green total. Audit entries take their statuses from the shared evaluator and use icons consistent with their positive, neutral, or negative group.
+Negative net worth or liabilities without assets caps the total at 6.0. The total is rounded HALF_UP to one decimal. Its color is red below 3.5, yellow from 3.5 to below 7.0, and green from 7.0, with the excellent rating starting at 8.5. Component scores use red for 0–4, yellow for 5–7, and green for 8–10. The audit groups use each metric's qualitative status from the shared evaluator.
+
+The top-bar badge and audit gauge share the same total. Each audit card shows its own score or explains its unavailability. The screen shows coverage when the total is partial and groups unavailable indicators in their own section when present. The methodology, model assumptions and disclaimer expand independently.
+
+Three reports use base inputs and Android's share menu.
+
+- **Export assessment** includes the total or its unavailability, the brief conclusion, coverage for a partial total, the nine individual scores and metric values where available, and the FIRE timing estimate.
+- **Export financial audit** includes the qualitative conclusion and explanations for all nine indicators, including unavailable indicators and forecast real return. It omits scoring numbers, weights and the coverage percentage.
+- **Export results** includes inputs, metrics, the assessment with nine scores and coverage for a partial total, and the FIRE section.
 
 ### 4. FIRE & "What if?"
 
@@ -118,4 +135,4 @@ Job-loss costs and mortgage/car payments use income after the salary-increase sc
 - The app does not connect to banks, import transactions, or download market quotes or exchange rates.
 - Inputs, the current tab, detected language, and simulator state are saved in local preferences. Invalid stored numeric values are restored to valid defaults or bounds. System-language changes are reflected when the app observes the updated locale configuration.
 - The projection assumes a constant real return and relies on user-entered amounts and simplified scenarios. It is not a promise of returns or personalized financial, investment, or tax advice.
-- Fidelity is used as an age-based benchmark; the app is not affiliated with Fidelity Investments.
+- The assessment is an author-defined heuristic. Reserve and safety months are closely related, and debt and capital measures can overlap. Fidelity is a general age-and-income benchmark. A planned drawdown can reduce the budget score, and the constant-return FIRE projection does not model the order of market gains and losses. CFS includes property and FIRE evaluates investable capital separately. The app is not affiliated with Fidelity Investments.
