@@ -4,8 +4,10 @@ import com.example.data.model.FinancialInputData
 import com.example.data.model.FireStatus
 import com.example.domain.FinanceCalculator
 import com.example.domain.FinancialInputLimits
+import com.example.domain.OneOffExpenseCoverage
 import com.example.domain.ProjectionEngine
 import com.example.domain.ProjectionParams
+import com.example.domain.coverOneOffExpense
 import com.example.domain.model.FinancialAssessmentId
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
@@ -189,6 +191,104 @@ class FinanceCalculatorTest {
                 // Технический maxYears и нулевая цель не должны выглядеть как реальная FIRE-дата.
                 assertEquals(label, 0.0, metrics.retirementTargetCapital, 0.0)
             }
+        }
+    }
+
+    @Test
+    fun `standard profile funds immediate losses from assets and carries the remainder as debt`() {
+        data class Case(
+            val expense: Double,
+            val liquid: Double,
+            val financial: Double,
+            val uncovered: Double,
+            val years: Double,
+            val status: FireStatus = FireStatus.REACHABLE
+        )
+
+        val today = LocalDate.of(2026, 11, 25)
+        val standard = FinancialInputData.usAverageData()
+        val cases = listOf(
+            Case(0.0, 15_000.0, 40_000.0, 0.0, 23.75),
+            Case(30_000.0, 0.0, 25_000.0, 0.0, 24.99),
+            Case(54_999.0, 0.0, 1.0, 0.0, 26.09),
+            Case(55_000.0, 0.0, 0.0, 0.0, 26.09),
+            Case(72_000.0, 0.0, 0.0, 17_000.0, 26.84),
+            Case(102_000.0, 0.0, 0.0, 47_000.0, 28.12),
+            Case(200_000.0, 0.0, 0.0, 145_000.0, 31.98),
+            Case(500_000.0, 0.0, 0.0, 445_000.0, 40.70),
+            Case(1_000_000.0, 0.0, 0.0, 945_000.0, 44.0, FireStatus.UNREACHABLE)
+        )
+        val baseEngine = ProjectionEngine(ProjectionParams.from(standard, today = today))
+        val fixedYear = 26.09
+        val referenceTax = baseEngine.taxInfo(fixedYear)
+        assertTrue(referenceTax.effectiveRate > 0.0)
+
+        for (case in cases) {
+            val label = "expense=${case.expense}"
+            val coverage = coverOneOffExpense(standard.liquidAssets, standard.financialAssets, case.expense)
+            assertEquals(label, OneOffExpenseCoverage(case.liquid, case.financial, case.uncovered), coverage)
+            val stressed = standard.copy(
+                liquidAssets = coverage.liquidAssets,
+                financialAssets = coverage.financialAssets,
+                liabilities = standard.liabilities + coverage.uncoveredDebt
+            )
+            val u = coverage.uncoveredDebt
+            val engine = ProjectionEngine(ProjectionParams.from(stressed, today = today, uncoveredScenarioDebt = u))
+            val metrics = FinanceCalculator.calculate(stressed, today = today, uncoveredScenarioDebt = u)
+            val trajectory = FinanceCalculator.generateTrajectory(metrics, stressed, today = today, uncoveredScenarioDebt = u)
+            assertEquals(label, case.status, metrics.fireStatus)
+            assertEquals(label, case.years, metrics.yearsToRetirement, 0.0)
+            assertEquals(label, 55_000.0 - case.expense, trajectory.first().accumulatedCapital, 0.0)
+            assertEquals(label, 155_000.0 - case.expense, metrics.netWorth, 0.0)
+            assertEquals(label, referenceTax, engine.taxInfo(fixedYear))
+            assertEquals(label, baseEngine.requiredCapitalAt(fixedYear), engine.requiredCapitalAt(fixedYear), 0.0)
+            if (case.status == FireStatus.REACHABLE) {
+                val retirement = trajectory.first { it.isRetired }
+                assertEquals(label, case.years, retirement.yearOffset, 0.0)
+                assertEquals(label, metrics.retirementTargetCapital, retirement.requiredCapital, 0.0)
+                assertEquals(label, engine.getEffectiveTaxRateAt(case.years), metrics.effectiveCapitalGainsTaxRate, 0.0)
+                assertEquals(label, engine.getGainShareAt(case.years), metrics.capitalGainsGainSharePercent, 0.0)
+            } else {
+                assertTrue(label, trajectory.none { it.isRetired })
+                assertEquals(label, 0.0, metrics.effectiveCapitalGainsTaxRate, 0.0)
+                assertEquals(label, 0.0, metrics.capitalGainsGainSharePercent, 0.0)
+            }
+        }
+    }
+
+    @Test
+    fun `rising debt or immediate spending can move FIRE from now to later to unreachable`() {
+        val today = LocalDate.of(2026, 11, 25)
+        val base = FinancialInputData.usAverageData().copy(liquidAssets = 2_000_000.0, financialAssets = 0.0)
+        val cases = listOf(
+            0.0 to FireStatus.REACHED_NOW,
+            1_800_000.0 to FireStatus.REACHABLE,
+            1_900_000.0 to FireStatus.REACHABLE,
+            3_000_000.0 to FireStatus.UNREACHABLE
+        )
+        var previousYears = 0.0
+        for ((debt, expectedStatus) in cases) {
+            val original = FinanceCalculator.calculate(base.copy(liabilities = base.propertyAssets + debt), today = today)
+            val stressed = FinanceCalculator.calculate(
+                base.copy(liabilities = base.liabilities + debt), today = today, uncoveredScenarioDebt = debt
+            )
+            val coverage = coverOneOffExpense(base.liquidAssets, base.financialAssets, debt)
+            val afterExpense = FinanceCalculator.calculate(
+                base.copy(
+                    liquidAssets = coverage.liquidAssets,
+                    financialAssets = coverage.financialAssets,
+                    liabilities = base.liabilities + coverage.uncoveredDebt
+                ),
+                today = today,
+                uncoveredScenarioDebt = coverage.uncoveredDebt
+            )
+            assertEquals("original debt above P: $debt", expectedStatus, original.fireStatus)
+            assertEquals("stress debt: $debt", expectedStatus, stressed.fireStatus)
+            assertEquals("immediate expense: $debt", expectedStatus, afterExpense.fireStatus)
+            assertEquals(original.yearsToRetirement, stressed.yearsToRetirement, 0.0)
+            assertEquals(original.yearsToRetirement, afterExpense.yearsToRetirement, 0.0)
+            assertTrue("debt=$debt", stressed.yearsToRetirement >= previousYears)
+            previousYears = stressed.yearsToRetirement
         }
     }
 

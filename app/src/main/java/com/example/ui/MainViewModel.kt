@@ -13,6 +13,7 @@ import com.example.domain.SimulatorScaleCalculator
 import com.example.domain.ScenarioConstants
 import com.example.domain.calculateSimulationOngoingExpenses
 import com.example.domain.calculateScenarioAmounts
+import com.example.domain.coverOneOffExpense
 import kotlinx.coroutines.flow.MutableStateFlow
 import com.example.util.localization.AppLanguage
 import com.example.util.localization.AppStrings
@@ -427,23 +428,12 @@ class MainViewModel @JvmOverloads constructor(
 
         // 7. Крупная разовая трата: 500% месячного дохода, покрытие из ликвидных и финансовых активов
         // Стартовые ликвидные активы пополняются разовыми поступлениями (наследство, продажа имущества)
-        var effLiquidAssets = baseInput.liquidAssets + totalPositiveLumpSum
-        var effFinAssets = afterMarketFinAssets
-        var uncoveredExpenseDebt = 0.0
-
-        if (sc.largeOneOffExpense500) {
-            var remainingToCover = scenarioAmounts.largeOneOffExpense
-
-            val coveredFromLiquid = minOf(effLiquidAssets, remainingToCover)
-            effLiquidAssets -= coveredFromLiquid
-            remainingToCover -= coveredFromLiquid
-
-            val coveredFromFin = minOf(effFinAssets, remainingToCover)
-            effFinAssets -= coveredFromFin
-            remainingToCover -= coveredFromFin
-
-            uncoveredExpenseDebt = remainingToCover
-        }
+        val expenseCoverage = coverOneOffExpense(
+            liquidAssets = baseInput.liquidAssets + totalPositiveLumpSum,
+            financialAssets = afterMarketFinAssets,
+            expense = if (sc.largeOneOffExpense500) scenarioAmounts.largeOneOffExpense else 0.0
+        )
+        val uncoveredExpenseDebt = expenseCoverage.uncoveredDebt
 
         // 8. Долги: непокрытая часть разовой траты (ипотека учитывается как аннуитетный платеж 35% дохода на 20 лет)
         val effectiveLiabilities = baseInput.liabilities + uncoveredExpenseDebt
@@ -464,8 +454,8 @@ class MainViewModel @JvmOverloads constructor(
         val simulatedInput = baseInput.copy(
             monthlyIncome = baseIncome,
             monthlyExpenses = currentEffectiveExpenses,
-            liquidAssets = effLiquidAssets,
-            financialAssets = effFinAssets,
+            liquidAssets = expenseCoverage.liquidAssets,
+            financialAssets = expenseCoverage.financialAssets,
             propertyAssets = effectivePropertyAssets,
             liabilities = effectiveLiabilities,
             inflationPercent = effectiveInflationPercent,

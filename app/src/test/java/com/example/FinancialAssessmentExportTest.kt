@@ -74,6 +74,11 @@ class FinancialAssessmentExportTest {
         )
         val report = AuditorAnalysisGenerator.generateScoreReport(input, metrics, lang)
         val results = AuditorAnalysisGenerator.generateExportSummary(input, metrics, lang)
+        assertExactlyOnce(format(strings.exportTaxLine, Formatters.formatPercent(input.capitalGainsTaxPercent, lang)), results)
+        assertExactlyOnce(
+            format(strings.exportEffectiveTaxLine, Formatters.formatPercent(metrics.effectiveCapitalGainsTaxRate, lang)),
+            results
+        )
         assertEquals(strings.shareScoreReportTitle, report.lineSequence().first())
         val resultAssessment = results.lineSequence().dropWhile { it != strings.exportSection3Title }.drop(1)
         for ((assessment, includeValues) in listOf(report.lineSequence().drop(1) to true, resultAssessment to false)) {

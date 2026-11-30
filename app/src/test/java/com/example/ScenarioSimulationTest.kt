@@ -12,6 +12,7 @@ import com.example.domain.SimulatorScaleCalculator
 import com.example.domain.calculateSimulationOngoingExpenses
 import com.example.domain.calculateScenarioAmounts
 import com.example.ui.AppTab
+import com.example.ui.FireSimulationState
 import com.example.ui.MainViewModel
 import com.example.util.Formatters
 import com.example.util.localization.AppLanguage
@@ -588,6 +589,54 @@ class ScenarioSimulationTest {
             viewModel.simulatedTrajectory.value[1].accumulatedCapital - firstYearWithJobLoss, 0.01)
         assertEquals(input, viewModel.inputData.value)
         assertEquals(baseMetrics, viewModel.metrics.value)
+
+        viewModel.toggleScenario("job_loss")
+        viewModel.updateSimulation(extraSavings = 500.0, realReturnDelta = 0.5, expReduction = 1_000.0)
+        val state = viewModel.fireSimulation.value
+        val simulated = viewModel.simulatedMetrics.value
+        val baseTrajectory = viewModel.trajectory.value
+        val simulatedTrajectory = viewModel.simulatedTrajectory.value
+        assertEquals(17, state.activeChangesCount)
+        viewModel.flushPendingSave()
+
+        val restored = MainViewModel(app) { today }
+        viewModelStore.put("restored", restored)
+        assertEquals(input, restored.inputData.value)
+        assertEquals(baseMetrics, restored.metrics.value)
+        assertEquals(baseTrajectory, restored.trajectory.value)
+        assertEquals(state, restored.fireSimulation.value)
+        assertEquals(simulated, restored.simulatedMetrics.value)
+        assertEquals(simulatedTrajectory, restored.simulatedTrajectory.value)
+
+        restored.resetSimulation()
+        val afterReset = MainViewModel(app) { today }
+        viewModelStore.put("afterReset", afterReset)
+        for (model in listOf(restored, afterReset)) {
+            assertEquals(FireSimulationState(), model.fireSimulation.value)
+            assertEquals(input, model.inputData.value)
+            assertEquals(baseMetrics, model.metrics.value)
+            assertEquals(baseMetrics, model.simulatedMetrics.value)
+            assertEquals(baseTrajectory, model.simulatedTrajectory.value)
+        }
+    }
+
+    @Test
+    fun `partial property sale transfers value and uses only the remaining property for original debt`() {
+        val viewModel = createViewModel(FinancialInputData.usAverageData(), LocalDate.of(2026, 11, 25))
+        for ((debt, expectedPosition) in listOf(
+            120_000.0 to 175_000.0, 180_000.0 to 155_000.0, 300_000.0 to 35_000.0
+        )) {
+            viewModel.resetSimulation()
+            viewModel.updateInputData { it.copy(liabilities = debt) }
+            val base = viewModel.metrics.value
+            val afterSale = simulate(viewModel, "pos_property_sale")
+
+            assertEquals("D=$debt", expectedPosition, viewModel.simulatedTrajectory.value.first().accumulatedCapital, 0.0)
+            assertEquals(base.totalAssets, afterSale.totalAssets, 0.0)
+            assertEquals(base.netWorth, afterSale.netWorth, 0.0)
+            assertEquals(FireStatus.REACHABLE, afterSale.fireStatus)
+            assertTrue("D=$debt", afterSale.yearsToRetirement <= base.yearsToRetirement)
+        }
     }
 
     @Test

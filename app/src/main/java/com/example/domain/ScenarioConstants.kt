@@ -54,6 +54,29 @@ fun calculateScenarioAmounts(
     )
 }
 
+internal data class OneOffExpenseCoverage(
+    val liquidAssets: Double,
+    val financialAssets: Double,
+    val uncoveredDebt: Double
+)
+
+internal fun coverOneOffExpense(
+    liquidAssets: Double,
+    financialAssets: Double,
+    expense: Double
+): OneOffExpenseCoverage {
+    if (expense == 0.0) return OneOffExpenseCoverage(liquidAssets, financialAssets, 0.0)
+
+    val fromLiquid = minOf(liquidAssets, expense)
+    val remaining = expense - fromLiquid
+    val fromFinancial = minOf(financialAssets, remaining)
+    return OneOffExpenseCoverage(
+        liquidAssets = liquidAssets - fromLiquid,
+        financialAssets = financialAssets - fromFinancial,
+        uncoveredDebt = remaining - fromFinancial
+    )
+}
+
 data class SimulationOngoingExpenses(
     val beforeReduction: Double,
     val effective: Double

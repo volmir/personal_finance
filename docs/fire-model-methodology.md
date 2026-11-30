@@ -84,6 +84,12 @@ requiredCapital = V * factor
 
 Проверить отсутствие регрессий базы, симуляции и экспорта, все 14 сценариев и все локали. Применять UI test matrix budget из корневого `AGENTS.md` и реестр `docs/test-suite-maintenance.md`: если тест был объединён при TEST-C02, обновлять оставшуюся эквивалентную проверку, не восстанавливая дубликат. Не ослаблять проверки или критерии ради прохождения. Автоматические релизы не добавлять.
 
+Постоянные проверки FIRE-M09:
+
+- [FinanceCalculatorTest](../app/src/test/java/com/example/FinanceCalculatorTest.kt) фиксирует контрольные сроки, первое плато долга, переходы достижимости и непрерывность налоговой оценки при исчерпании активов.
+- [CapitalAndAuditConsistencyTest](../app/src/test/java/com/example/CapitalAndAuditConsistencyTest.kt) проверяет раздельный учёт исходного и стрессового долга после продажи и наследства, а также независимость FIRE, Fidelity, КФС и чистого капитала.
+- [ScenarioSimulationTest](../app/src/test/java/com/example/ScenarioSimulationTest.kt) проверяет все сценарии и восстановление совместной симуляции с ползунками. [FireRetirementScreenRobolectricTest](../app/src/test/java/com/example/FireRetirementScreenRobolectricTest.kt) проверяет отображение статусов в обеих подвкладках. [FinancialAssessmentExportTest](../app/src/test/java/com/example/FinancialAssessmentExportTest.kt) проверяет локализацию чисел и статусов в экспорте.
+
 ## 8. Границы согласованного изменения
 
 Эта спецификация является единственным основанием для разрешённых изменений FIRE в очереди FIRE-M01–M09. Остальные frozen decisions и ограничения корневого `AGENTS.md` сохраняются. FIRE-M01 только фиксирует спецификацию и не объявляет её реализацию завершённой.

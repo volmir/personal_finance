@@ -5,6 +5,7 @@ import com.example.domain.AuditorAnalysisGenerator
 import com.example.domain.FinanceCalculator
 import com.example.domain.FinancialMetricEvaluator
 import com.example.domain.ProjectionParams
+import com.example.domain.coverOneOffExpense
 import com.example.domain.model.AuditIndicatorStatus
 import com.example.domain.model.FinancialAssessmentId
 import com.example.ui.theme.ScoreColorEvaluator
@@ -68,6 +69,32 @@ class CapitalAndAuditConsistencyTest {
             ProjectionParams.fireStartCapital(stressed.copy(liabilities = 545_000.0), 145_000.0), 0.0)
         val sold = base.copy(liquidAssets = 135_000.0, propertyAssets = 160_000.0)
         assertEquals(155_000.0, ProjectionParams.fireStartCapital(sold), 0.0)
+    }
+
+    @Test
+    fun `remaining property cannot cover an expense shortfall after sale and inheritance`() {
+        // Продажа добавила 120 000 к L и уменьшила P на ту же сумму. Наследство добавило ещё 72 000.
+        val afterWindfalls = FinancialInputData.usAverageData().copy(liquidAssets = 207_000.0, propertyAssets = 160_000.0)
+        val coverage = coverOneOffExpense(afterWindfalls.liquidAssets, afterWindfalls.financialAssets, 250_000.0)
+        assertEquals(3_000.0, coverage.uncoveredDebt, 0.0)
+        for ((originalDebt, expectedFire, expectedFidelity) in listOf(
+            Triple(120_000.0, -3_000.0, 0.0),
+            Triple(180_000.0, -23_000.0, -23_000.0)
+        )) {
+            val input = afterWindfalls.copy(
+                liquidAssets = coverage.liquidAssets,
+                financialAssets = coverage.financialAssets,
+                liabilities = originalDebt + coverage.uncoveredDebt
+            )
+            val metrics = FinanceCalculator.calculate(input, today = today, uncoveredScenarioDebt = coverage.uncoveredDebt)
+            val trajectory = FinanceCalculator.generateTrajectory(
+                metrics, input, today = today, uncoveredScenarioDebt = coverage.uncoveredDebt
+            )
+            assertEquals(expectedFire, trajectory.first().accumulatedCapital, 0.0)
+            assertEquals(expectedFidelity, metrics.fidelityCapital, 0.0)
+            assertEquals(160_000.0 - originalDebt - 3_000.0, metrics.netWorth, 0.0)
+            assertEquals(metrics.netWorth / 57_600.0, metrics.financialFreedomRatio, 0.0)
+        }
     }
 
     @Test
