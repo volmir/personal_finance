@@ -13,7 +13,7 @@ Fórmulas y supuestos desplegables. Se conservan posición, filtros y ayudas abi
 
 MODELO Y ESCENARIOS
 
-FIRE utiliza una rentabilidad real constante y el valor actual de los gastos futuros. El capital inicial son los activos líquidos y financieros menos las deudas no cubiertas por los bienes, con un mínimo de cero. Los propios bienes quedan fuera del capital invertible. No se utilizan la regla del 4% ni el Trinity Study.
+FIRE utiliza una rentabilidad real constante y el valor actual de los gastos futuros. El capital inicial son los activos líquidos y financieros menos las deudas no cubiertas por los bienes. El gráfico muestra el déficit como capital neto disponible negativo. Los propios bienes quedan fuera del capital invertible. No se utilizan la regla del 4% ni el Trinity Study.
 
 El CFS incluye los inmuebles en el patrimonio neto. La pestaña FIRE evalúa si puedes vivir de los ingresos del capital. Un CFS neutro puede coexistir con una puntuación global verde.
 

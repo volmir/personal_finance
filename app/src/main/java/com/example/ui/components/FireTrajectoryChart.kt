@@ -3,6 +3,7 @@ package com.example.ui.components
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Arrangement
@@ -20,16 +21,28 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.example.data.model.TrajectoryPoint
 import com.example.data.model.FireStatus
@@ -40,6 +53,19 @@ import com.example.ui.theme.SuccessGreen
 import com.example.util.Formatters
 import com.example.util.localization.LocalAppLanguage
 import com.example.util.localization.LocalAppStrings
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+internal class CapitalAxis(trajectory: List<TrajectoryPoint>) {
+    val minCapital = minOf(0.0, trajectory.minOf { it.accumulatedCapital })
+    val maxCapital = maxOf(0.0, trajectory.maxOf { maxOf(it.accumulatedCapital, it.requiredCapital) })
+    private val span = (maxCapital - minCapital).takeIf { it > 0.0 } ?: 1.0
+
+    fun y(capital: Double, height: Float): Float {
+        val normalized = (capital - minCapital) / span
+        return (height - normalized * (height - 10f).coerceAtLeast(0f)).toFloat()
+    }
+}
 
 internal fun interpolateAccumulatedCapital(trajectory: List<TrajectoryPoint>, age: Double): Double? {
     if (trajectory.isEmpty()) return null
@@ -48,6 +74,7 @@ internal fun interpolateAccumulatedCapital(trajectory: List<TrajectoryPoint>, ag
     if (rightIndex == -1) return trajectory.last().accumulatedCapital
     val left = trajectory[rightIndex - 1]
     val right = trajectory[rightIndex]
+    if (age == right.age) return right.accumulatedCapital
     val fraction = (age - left.age) / (right.age - left.age)
     return left.accumulatedCapital + fraction * (right.accumulatedCapital - left.accumulatedCapital)
 }
@@ -59,18 +86,33 @@ fun FireTrajectoryChart(
     yearsToRetire: Double,
     currentAge: Int,
     currencySymbol: String = "$",
-    isUnreachable: Boolean = false,
     modifier: Modifier = Modifier,
-    fireStatus: FireStatus = if (isUnreachable) FireStatus.UNREACHABLE else FireStatus.REACHABLE
+    fireStatus: FireStatus
 ) {
     if (trajectory.isEmpty()) return
 
     val lang = LocalAppLanguage.current
     val strings = LocalAppStrings.current
-    val maxCapital = maxOf(trajectory.maxOf { maxOf(it.accumulatedCapital, it.requiredCapital) }, 1.0)
+    val hasRetirement = fireStatus == FireStatus.REACHABLE || fireStatus == FireStatus.REACHED_NOW
+    val axis = remember(trajectory) { CapitalAxis(trajectory) }
     val minAge = trajectory.first().age
     val maxAge = trajectory.last().age
+    val ageRange = (maxAge - minAge).coerceAtLeast(1.0)
     val retireAge = currentAge + yearsToRetire
+    var selectedIndex by remember(trajectory) { mutableIntStateOf(-1) }
+    val selectedPoint = trajectory.getOrNull(selectedIndex)
+    val minCapitalLabel = Formatters.formatMoney(axis.minCapital, currencySymbol, lang)
+    val maxCapitalLabel = Formatters.formatMoney(axis.maxCapital, currencySymbol, lang)
+    val zeroLabel = Formatters.formatMoney(0.0, currencySymbol, lang)
+    val axisLabelStyle = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+    fun describePoint(point: TrajectoryPoint): String = strings.fireChartDataPoint(
+        Formatters.formatRatio(point.age, lang),
+        Formatters.formatMoney(point.accumulatedCapital, currencySymbol, lang),
+        Formatters.formatMoney(point.requiredCapital, currencySymbol, lang)
+    )
+
+    val selectedDescription = selectedPoint?.let(::describePoint)
 
     val chartDescription = buildString {
         append(strings.fireChartBaseForecast)
@@ -86,15 +128,12 @@ fun FireTrajectoryChart(
         append(strings.fireChartAxes(
             Formatters.formatRatio(minAge, lang),
             Formatters.formatRatio(maxAge, lang),
-            Formatters.formatMoney(maxCapital, currencySymbol, lang)
+            minCapitalLabel,
+            maxCapitalLabel
         ))
         listOf(trajectory.first(), trajectory.last()).distinct().forEach { point ->
             append(" ")
-            append(strings.fireChartDataPoint(
-                Formatters.formatRatio(point.age, lang),
-                Formatters.formatMoney(point.accumulatedCapital, currencySymbol, lang),
-                Formatters.formatMoney(point.requiredCapital, currencySymbol, lang)
-            ))
+            append(describePoint(point))
         }
     }
 
@@ -102,7 +141,21 @@ fun FireTrajectoryChart(
         modifier = modifier
             .fillMaxWidth()
             .testTag("fire_trajectory_chart")
-            .semantics { contentDescription = chartDescription }
+            .semantics {
+                contentDescription = chartDescription
+                selectedDescription?.let { stateDescription = it }
+                if (trajectory.size > 1) {
+                    progressBarRangeInfo = ProgressBarRangeInfo(
+                        selectedIndex.coerceAtLeast(0).toFloat(),
+                        0f..trajectory.lastIndex.toFloat(),
+                        steps = trajectory.size - 2
+                    )
+                    setProgress { index ->
+                        selectedIndex = index.roundToInt().coerceIn(0, trajectory.lastIndex)
+                        true
+                    }
+                }
+            }
     ) {
         // Legend
         FlowRow(
@@ -142,8 +195,8 @@ fun FireTrajectoryChart(
         }
 
         Text(
-            text = Formatters.formatMoney(maxCapital, currencySymbol, lang),
-            style = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant),
+            text = maxCapitalLabel,
+            style = axisLabelStyle,
             modifier = Modifier.padding(start = 16.dp, bottom = 4.dp)
         )
 
@@ -164,8 +217,20 @@ fun FireTrajectoryChart(
         ) {
             val gridColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f)
             val markerColor = MaterialTheme.colorScheme.onSurface
+            val surfaceColor = MaterialTheme.colorScheme.surface
+            val textMeasurer = rememberTextMeasurer()
 
-            Canvas(modifier = Modifier.matchParentSize()) {
+            Canvas(
+                modifier = Modifier
+                    .matchParentSize()
+                    .testTag("fire_trajectory_plot")
+                    .pointerInput(trajectory) {
+                        detectTapGestures { tap ->
+                            val age = minAge + tap.x / size.width.coerceAtLeast(1) * ageRange
+                            selectedIndex = trajectory.indices.minBy { abs(trajectory[it].age - age) }
+                        }
+                    }
+            ) {
                 val w = size.width
                 val h = size.height
 
@@ -181,14 +246,11 @@ fun FireTrajectoryChart(
                 }
 
                 fun getX(age: Double): Float {
-                    val ageRange = (maxAge - minAge).coerceAtLeast(1.0)
                     return (((age - minAge) / ageRange) * w).toFloat().coerceIn(0f, w)
                 }
 
-                fun getY(capital: Double): Float {
-                    val capNorm = (capital / maxCapital).coerceIn(0.0, 1.0)
-                    return (h - (capNorm * (h - 10f))).toFloat()
-                }
+                fun getY(capital: Double): Float = axis.y(capital, h)
+                val zeroY = getY(0.0)
 
                 // Accumulated capital path
                 val accPath = Path()
@@ -201,14 +263,18 @@ fun FireTrajectoryChart(
                 // Draw filled gradient under accumulated capital
                 val fillPath = Path().apply {
                     addPath(accPath)
-                    lineTo(w, h)
-                    lineTo(0f, h)
+                    lineTo(getX(maxAge), zeroY)
+                    lineTo(0f, zeroY)
                     close()
                 }
                 drawPath(
                     path = fillPath,
                     color = SuccessGreen.copy(alpha = 0.12f)
                 )
+
+                if (axis.minCapital < 0.0) {
+                    drawLine(markerColor.copy(alpha = 0.55f), Offset(0f, zeroY), Offset(w, zeroY), 1.dp.toPx())
+                }
 
                 // Draw accumulated stroke
                 drawPath(
@@ -234,7 +300,7 @@ fun FireTrajectoryChart(
                 )
 
                 // Draw retirement vertical mark if reachable
-                if (!isUnreachable) {
+                if (hasRetirement) {
                     val retX = getX(retireAge)
                     drawLine(
                         color = markerColor.copy(alpha = 0.6f),
@@ -256,7 +322,28 @@ fun FireTrajectoryChart(
                         )
                     }
                 }
+
+                selectedPoint?.let { point ->
+                    drawCircle(
+                        color = markerColor,
+                        radius = 4.dp.toPx(),
+                        center = Offset(getX(point.age), getY(point.accumulatedCapital))
+                    )
+                }
+
+                if (axis.minCapital < 0.0 && axis.maxCapital > 0.0) {
+                    val label = textMeasurer.measure(zeroLabel, axisLabelStyle)
+                    val x = (w - label.size.width).coerceAtLeast(0f)
+                    val y = (zeroY - label.size.height).coerceIn(0f, (h - label.size.height).coerceAtLeast(0f))
+                    val position = Offset(x, y)
+                    drawRect(surfaceColor, position, Size(label.size.width.toFloat(), label.size.height.toFloat()))
+                    drawText(label, topLeft = position)
+                }
             }
+        }
+
+        if (axis.minCapital < 0.0) {
+            Text(minCapitalLabel, style = axisLabelStyle, modifier = Modifier.padding(start = 16.dp, top = 4.dp))
         }
 
         // Axis labels
@@ -272,10 +359,10 @@ fun FireTrajectoryChart(
                 style = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
             )
             Text(
-                text = if (isUnreachable) strings.fireUnreachableText else strings.fireChartFirePoint(Formatters.formatYears(retireAge, lang)),
+                text = if (hasRetirement) strings.fireChartFirePoint(Formatters.formatYears(retireAge, lang)) else strings.fireUnreachableText,
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontWeight = FontWeight.Bold,
-                    color = if (isUnreachable) {
+                    color = if (!hasRetirement) {
                         StatusColors.getTextColor(AuditIndicatorStatus.NEGATIVE)
                     } else {
                         MaterialTheme.colorScheme.primary
@@ -286,6 +373,14 @@ fun FireTrajectoryChart(
             Text(
                 text = "${maxAge.toInt()} ${strings.fireChartYearsSuffix}",
                 style = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
+            )
+        }
+
+        if (selectedDescription != null) {
+            Text(
+                text = selectedDescription,
+                style = axisLabelStyle,
+                modifier = Modifier.padding(top = 4.dp).testTag("fire_chart_tooltip")
             )
         }
     }

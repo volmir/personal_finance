@@ -341,7 +341,7 @@ class ScenarioSimulationTest {
         assertEquals(largeExpense.fidelityCapital, combined.fidelityCapital, 0.0)
         assertEquals(28.08, combined.yearsToRetirement, 0.0)
         assertEquals(25_000.0, viewModel.simulatedTrajectory.value[0].accumulatedCapital, 0.0)
-        assertEquals(0.0, viewModel.simulatedTrajectory.value[1].accumulatedCapital, 0.0)
+        assertEquals(-31_720.14, viewModel.simulatedTrajectory.value[1].accumulatedCapital, 0.10)
         assertEquals(input, viewModel.inputData.value)
         assertEquals(base, viewModel.metrics.value)
     }
@@ -611,7 +611,8 @@ class ScenarioSimulationTest {
         assertEquals(-45_000.0, metrics.fidelityCapital, 0.0)
         assertEquals(FireStatus.REACHABLE, metrics.fireStatus)
         assertEquals(33.31, metrics.yearsToRetirement, 0.0)
-        assertEquals(0.0, viewModel.simulatedTrajectory.value[1].accumulatedCapital, 0.0)
+        assertEquals(-145_000.0, viewModel.simulatedTrajectory.value[0].accumulatedCapital, 0.0)
+        assertEquals(-25_000.0, viewModel.simulatedTrajectory.value[1].accumulatedCapital, 0.0)
         assertEquals(95_000.0, viewModel.simulatedTrajectory.value[2].accumulatedCapital, 0.0)
         assertEquals(input, viewModel.inputData.value)
         assertEquals(baseMetrics, viewModel.metrics.value)
@@ -653,8 +654,9 @@ class ScenarioSimulationTest {
             assertEquals(raised.debtRatio, jobLoss.debtRatio, 0.01)
             val signedStart = liquid + financial - 100_000.0
             val trajectory = viewModel.simulatedTrajectory.value
+            assertEquals(signedStart, trajectory[0].accumulatedCapital, 0.01)
             assertEquals(raisedCapital, trajectory[0].accumulatedCapital, 0.01)
-            assertEquals(maxOf(0.0, signedStart - 600_000.0), trajectory[1].accumulatedCapital, 0.01)
+            assertEquals(signedStart - 600_000.0, trajectory[1].accumulatedCapital, 0.01)
             assertEquals(signedStart - 600_000.0 + 840_000.0, trajectory[2].accumulatedCapital, 0.01)
             assertEquals(raised.annualIncome, jobLoss.annualIncome, 0.01)
             assertEquals(input, viewModel.inputData.value)

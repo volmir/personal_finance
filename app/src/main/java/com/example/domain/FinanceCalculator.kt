@@ -233,7 +233,7 @@ object FinanceCalculator {
     }
 
     /**
-     * Generates annual trajectory projection for visual charts
+     * Generates annual trajectory points and the exact FIRE point for visual charts
      */
     fun generateTrajectory(
         metrics: CalculatedMetrics,
@@ -257,11 +257,8 @@ object FinanceCalculator {
             annualIncomeReduction = annualIncomeReduction
         )
         val engine = ProjectionEngine(params)
-        val effectiveTaxRate = (metrics.effectiveCapitalGainsTaxRate / 100.0)
-            .coerceIn(0.0, FinancialInputLimits.MAX_EFFECTIVE_TAX_RATE)
         return engine.buildTrajectory(
-            precomputedYearsToRetire = metrics.yearsToRetirement,
-            effectiveTaxRate = effectiveTaxRate
+            precomputedRetirement = ProjectionEngine.RetirementResult(metrics.yearsToRetirement, metrics.fireStatus)
         )
     }
 }

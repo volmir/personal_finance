@@ -80,6 +80,7 @@ data class CalculatedMetrics(
 data class TrajectoryPoint(
     val age: Double,
     val yearOffset: Double,
+    // Чистая доступная позиция FIRE. Отрицательное значение означает дефицит.
     val accumulatedCapital: Double,
     val requiredCapital: Double,
     val isRetired: Boolean

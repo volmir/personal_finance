@@ -14,12 +14,15 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
 import com.example.data.model.FinancialInputData
 import com.example.data.model.FireStatus
 import com.example.data.model.TrajectoryPoint
@@ -27,6 +30,7 @@ import com.example.domain.FinanceCalculator
 import com.example.domain.SimulatorScaleCalculator
 import com.example.ui.FireSimulationState
 import com.example.ui.FireScenarioToggles
+import com.example.ui.components.FireTrajectoryChart
 import com.example.ui.components.ScenarioTogglesPanel
 import com.example.ui.screens.FireRetirementScreen
 import com.example.util.Formatters
@@ -103,6 +107,7 @@ class FireAccessibilityRobolectricTest {
                 assertTrue(description.startsWith(strings.fireChartBaseForecast))
                 assertTrue(description.contains(strings.fireChartAxes(
                     Formatters.formatRatio(38.0, lang), Formatters.formatRatio(65.0, lang),
+                    Formatters.formatMoney(0.0, input.currencySymbol, lang),
                     Formatters.formatMoney(500000.0, input.currencySymbol, lang)
                 )))
                 assertTrue(description.contains(Formatters.formatMoney(12000.0, input.currencySymbol, lang)))
@@ -158,6 +163,42 @@ class FireAccessibilityRobolectricTest {
             composeRule.onNodeWithTag("switch_pos_salary_increase").performSemanticsAction(SemanticsActions.OnClick) { it() }
             assertEquals(ToggleableState.Off, card.fetchSemanticsNode().config[SemanticsProperties.ToggleableState])
         }
+    }
+
+    @Test
+    fun `chart exposes negative axis bounds and selected amounts by touch and accessibility`() {
+        val lang = AppLanguage.RU
+        val strings = getAppStrings(lang)
+        val points = listOf(
+            TrajectoryPoint(40.0, 0.0, -300.0, 900.0, false),
+            TrajectoryPoint(41.0, 1.0, -100.0, 600.0, false),
+            TrajectoryPoint(42.0, 2.0, 100.0, 0.0, false)
+        )
+        fun money(value: Double) = Formatters.formatMoney(value, "¥", lang)
+        fun age(value: Double) = Formatters.formatRatio(value, lang)
+        composeRule.setContent {
+            MaterialTheme {
+                CompositionLocalProvider(LocalAppLanguage provides lang, LocalAppStrings provides strings) {
+                    FireTrajectoryChart(points, 2.0, 40, "¥", fireStatus = FireStatus.UNREACHABLE)
+                }
+            }
+        }
+        val chart = composeRule.onNodeWithTag("fire_trajectory_chart")
+        val description = chart.fetchSemanticsNode().config[SemanticsProperties.ContentDescription].single()
+        assertTrue(description.contains(strings.fireChartAxes(age(40.0), age(42.0), money(-300.0), money(900.0))))
+        assertTrue(description.contains(strings.fireChartDataPoint(age(40.0), money(-300.0), money(900.0))))
+        composeRule.onNodeWithTag("fire_chart_status_label").assertTextEquals(strings.fireUnreachableText)
+
+        val tooltip = composeRule.onNodeWithTag("fire_chart_tooltip")
+        val plot = composeRule.onNodeWithTag("fire_trajectory_plot")
+        plot.performTouchInput { click(center) }
+        val expectedDeficit = strings.fireChartDataPoint(age(41.0), money(-100.0), money(600.0))
+        tooltip.assertTextEquals(expectedDeficit)
+        assertEquals(expectedDeficit, chart.fetchSemanticsNode().config[SemanticsProperties.StateDescription])
+        chart.performSemanticsAction(SemanticsActions.SetProgress) { it(2f) }
+        val expectedSurplus = strings.fireChartDataPoint(age(42.0), money(100.0), money(0.0))
+        tooltip.assertTextEquals(expectedSurplus)
+        assertEquals(expectedSurplus, chart.fetchSemanticsNode().config[SemanticsProperties.StateDescription])
     }
 
     @Test

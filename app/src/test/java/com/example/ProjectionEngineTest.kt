@@ -13,6 +13,7 @@ import com.example.ui.components.interpolateAccumulatedCapital
 import java.time.LocalDate
 import kotlin.math.abs
 import kotlin.math.ln
+import kotlin.math.pow
 import kotlin.math.sqrt
 import kotlin.random.Random
 import org.junit.Assert.assertEquals
@@ -128,7 +129,13 @@ class ProjectionEngineTest {
             assertEquals("year=$year", expected, engine.accumulatedCapitalAt(year), 1e-10)
         }
         assertEquals(100.0 * (sqrt(1.25) - 1.0) / 0.25, engine.accumulatedCapitalAt(2.85), 1e-10)
-        assertEquals(0.0, engine.buildTrajectory().first().accumulatedCapital, 0.0)
+        val trajectory = engine.buildTrajectory()
+        assertEquals(-100.0, trajectory.first().accumulatedCapital, 0.0)
+        assertEquals(-125.0, trajectory[1].accumulatedCapital, 1e-10)
+        assertTrue(trajectory[3].accumulatedCapital > 0.0)
+        for (point in trajectory.takeWhile { !it.isRetired }) {
+            assertEquals(engine.accumulatedCapitalAt(point.yearOffset), point.accumulatedCapital, 0.0)
+        }
     }
 
     @Test
@@ -275,7 +282,7 @@ class ProjectionEngineTest {
         val highReturn = ProjectionEngine(engine.params.copy(realReturnRate = 1.0))
         assertEquals(95.0, highReturn.getGainShareAt(0.0), 0.0)
         assertEquals(FinancialInputLimits.MAX_EFFECTIVE_TAX_RATE * 100.0, highReturn.getEffectiveTaxRateAt(0.0), 0.0)
-        val trajectory = engine.buildTrajectory(precomputedYearsToRetire = 0.0, effectiveTaxRate = 0.9)
+        val trajectory = engine.buildTrajectory(precomputedRetirement = ProjectionEngine.RetirementResult(0.0, FireStatus.REACHED_NOW), effectiveTaxRate = 0.9)
         val expectedFactor = 1.0 / (1.0 - FinancialInputLimits.MAX_EFFECTIVE_TAX_RATE)
         assertEquals(engine.requiredCapitalAt(0.0, fixedTaxFactor = expectedFactor), trajectory.first().requiredCapital, 0.0)
     }
@@ -294,7 +301,8 @@ class ProjectionEngineTest {
             capitalGainsTaxPercent = 0.0
         )
         val engine = ProjectionEngine(params)
-        val years = engine.findYearsToRetirement().years
+        val retirement = engine.findYearsToRetirement()
+        val years = retirement.years
 
         // 1. Точное значение срока до пенсии из текущей версии
         assertEquals(11.29, years, 0.01)
@@ -307,10 +315,100 @@ class ProjectionEngineTest {
         assertEquals(9_683_890.20, accAtRetire, 10.0)
         assertTrue(accAtRetire >= reqAtRetire)
 
-        val trajectory = engine.buildTrajectory(years, effectiveTaxRate = 0.0)
-        assertEquals(46, trajectory.size) // возраст от 35 до 80 включительно
+        val trajectory = engine.buildTrajectory(retirement, effectiveTaxRate = 0.0)
+        assertEquals(47, trajectory.size) // 46 годовых точек и точный момент FIRE
+        assertEquals((0..45).map(Int::toDouble), trajectory.map { it.yearOffset }.filter { it != years })
+        val retirementPoint = trajectory.first { it.isRetired }
+        assertEquals(35.0 + years, retirementPoint.age, 0.0)
+        assertEquals(accAtRetire, retirementPoint.accumulatedCapital, 0.0)
         assertEquals(35.0, trajectory.first().age, 0.001)
         assertEquals(80.0, trajectory.last().age, 0.001)
+    }
+
+    @Test
+    fun `trajectory recovers a deficit and switches to spending at the exact FIRE age`() {
+        val engine = ProjectionEngine(ProjectionParams(
+            currentAge = 40,
+            lifeExpectancy = 44,
+            startCapital = -100.0,
+            annualCashFlow = 100.0,
+            annualExpenses = 100.0,
+            realReturnRate = 0.0
+        ))
+
+        assertEquals(ProjectionEngine.RetirementResult(2.5, FireStatus.REACHABLE), engine.findYearsToRetirement())
+        val points = engine.buildTrajectory()
+        assertEquals(listOf(40.0, 41.0, 42.0, 42.5, 43.0, 44.0), points.map { it.age })
+        assertEquals(listOf(false, false, false, true, true, true), points.map { it.isRetired })
+        assertEquals(listOf(-100.0, 0.0, 100.0, 150.0, 100.0, 0.0), points.map { it.accumulatedCapital })
+        assertEquals(listOf(400.0, 300.0, 200.0, 150.0, 100.0, 0.0), points.map { it.requiredCapital })
+    }
+
+    @Test
+    fun `technical horizon from metrics keeps an unreachable trajectory in accumulation`() {
+        val today = LocalDate.of(2026, 11, 30)
+        val input = FinancialInputData.usAverageData().copy(
+            birthDate = today.minusYears(40).toString(),
+            lifeExpectancy = 43,
+            liquidAssets = 0.0,
+            financialAssets = 0.0,
+            propertyAssets = 0.0,
+            liabilities = 300.0,
+            monthlyIncome = 0.0,
+            monthlyExpenses = 50.0
+        )
+        val metrics = FinanceCalculator.calculate(input, today = today)
+        val engine = ProjectionEngine(ProjectionParams.from(input, today = today))
+        val points = FinanceCalculator.generateTrajectory(metrics, input, today = today)
+        assertEquals(FireStatus.UNREACHABLE, metrics.fireStatus)
+        assertEquals(3.0, metrics.yearsToRetirement, 0.0)
+        assertEquals(listOf(-300.0, -900.0, -1_500.0, -2_100.0), points.map { it.accumulatedCapital })
+        assertTrue(points.none { it.isRetired })
+        assertEquals(engine.params.startCapital, points.first().accumulatedCapital, 0.0)
+        assertEquals(engine.accumulatedCapitalAt(engine.maxYears), points.last().accumulatedCapital, 0.0)
+        assertEquals(0.0, points.last().requiredCapital, 0.0)
+    }
+
+    @Test
+    fun `retired immediately uses only pension spending across fractional expense boundaries`() {
+        val engine = ProjectionEngine(ProjectionParams(
+            currentAge = 40,
+            lifeExpectancy = 43,
+            startCapital = 400.0,
+            annualCashFlow = 1_000.0,
+            annualExpenses = 100.0,
+            realReturnRate = 0.0,
+            temporaryExpenses = listOf(TemporaryExpense(20.0, 0.5), TemporaryExpense(10.0, 1.5)),
+            deferredAnnualExpenseReduction = 30.0,
+            deferredStartYears = 0.75,
+            annualIncomeReduction = AnnualIncomeReduction(900.0, 1.0)
+        ))
+        assertEquals(FireStatus.REACHED_NOW, engine.findYearsToRetirement().status)
+        val points = engine.buildTrajectory()
+        assertTrue(points.all { it.isRetired })
+        // Расходы 100 до 0.5, затем 80 до 0.75, 50 до 1.5 и 40 до горизонта.
+        assertEquals(listOf(400.0, 317.5, 272.5, 232.5), points.map { it.accumulatedCapital })
+    }
+
+    @Test
+    fun `retirement withdrawal uses fixed tax and stops compounding once capital runs out`() {
+        val engine = ProjectionEngine(ProjectionParams(
+            currentAge = 40,
+            lifeExpectancy = 43,
+            startCapital = 100.0,
+            annualCashFlow = 0.0,
+            annualExpenses = 50.0,
+            realReturnRate = 0.25
+        ))
+        assertEquals(FireStatus.REACHED_NOW, engine.findYearsToRetirement().status)
+        val points = engine.buildTrajectory(effectiveTaxRate = 0.5)
+        // With the overridden tax the annual withdrawal is 100.
+        // While invested, B(t) = 400 - 300 * 1.25^t. After exhaustion the deficit grows linearly.
+        val exhaustion = ln(4.0 / 3.0) / ln(1.25)
+        assertEquals(400.0 - 300.0 * 1.25.pow(1.0), points[1].accumulatedCapital, 1e-10)
+        assertEquals(-100.0 * (2.0 - exhaustion), points[2].accumulatedCapital, 1e-10)
+        assertEquals(-100.0 * (3.0 - exhaustion), points[3].accumulatedCapital, 1e-10)
+        assertTrue(points.all { it.requiredCapital >= 0.0 })
     }
 
     @Test
@@ -474,7 +572,7 @@ class ProjectionEngineTest {
         assertEquals(reducedPresentValue, engine.requiredCapitalAt(10.0, fixedTaxFactor = 1.0), 0.000001)
         assertEquals((1.0 - reducedPresentValue / 8_000.0) * 100.0, engine.getGainShareAt(10.0), 0.000001)
 
-        val trajectory = engine.buildTrajectory(precomputedYearsToRetire = 5.0)
+        val trajectory = engine.buildTrajectory(precomputedRetirement = ProjectionEngine.RetirementResult(5.0, FireStatus.REACHABLE))
         assertEquals(engine.requiredCapitalAt(5.0), trajectory[5].requiredCapital, 0.000001)
         assertEquals(reducedPresentValue / (1.0 - gainShare * 0.2), trajectory[10].requiredCapital, 0.000001)
     }
@@ -587,7 +685,7 @@ class ProjectionEngineTest {
                 capitalGainsTaxPercent = 50.0
             )
         )
-        val points = engine.buildTrajectory(precomputedYearsToRetire = 5.0, effectiveTaxRate = 0.40)
+        val points = engine.buildTrajectory(precomputedRetirement = ProjectionEngine.RetirementResult(5.0, FireStatus.REACHABLE), effectiveTaxRate = 0.40)
 
         assertEquals(engine.requiredCapitalAt(0.0), points.first().requiredCapital, 0.001)
         assertEquals(engine.requiredCapitalAt(5.0, fixedTaxFactor = 1.0 / 0.60), points[5].requiredCapital, 0.001)
@@ -836,7 +934,7 @@ class ProjectionEngineTest {
             val retirementTargetCapital = engine.requiredCapitalAt(res.years, fixedTaxFactor = taxInfo.factor)
 
             val trajectory = engine.buildTrajectory(
-                precomputedYearsToRetire = res.years,
+                precomputedRetirement = res,
                 effectiveTaxRate = taxInfo.effectiveRate
             )
 

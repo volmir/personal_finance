@@ -135,10 +135,10 @@ class ProjectionEngine(val params: ProjectionParams) {
     val ongoingAnnualCashFlow: Double = params.annualCashFlow + effectiveTemp
     val deferredReduction: Double = params.deferredAnnualExpenseReduction.coerceAtMost(ongoingAnnualExpenses)
     val deferredStartYears: Double = params.deferredStartYears
-    private val cashFlowBoundaries = (
-        params.temporaryExpenses.map { it.durationYears } + deferredStartYears +
-            listOfNotNull(params.annualIncomeReduction?.durationYears)
-        )
+    private val expenseBoundaries = (params.temporaryExpenses.map { it.durationYears } + deferredStartYears)
+        .filter { it > 0.0 }.distinct().sorted()
+    private val incomeReduction = params.annualIncomeReduction?.takeIf { it.annualAmount != 0.0 }
+    private val cashFlowBoundaries = (expenseBoundaries + listOfNotNull(incomeReduction?.durationYears))
         .filter { it > 0.0 }.distinct().sorted()
 
     internal fun taxInfo(t: Double): TaxInfo = taxInfo(t, retirementPresentValue(t))
@@ -217,13 +217,35 @@ class ProjectionEngine(val params: ProjectionParams) {
         return advanceBalance(balance, annualCashFlowAt(start), t - start, r)
     }
 
+    private fun temporaryExpensesAt(t: Double): Double = params.temporaryExpenses.sumOf {
+        if (t < it.durationYears) it.annualAmount else 0.0
+    }
+
+    private fun expenseReductionAt(t: Double): Double = if (t >= deferredStartYears) deferredReduction else 0.0
+
     private fun annualCashFlowAt(t: Double): Double {
-        val temporaryExpenses = params.temporaryExpenses.sumOf {
-            if (t < it.durationYears) it.annualAmount else 0.0
+        val lostIncome = incomeReduction?.takeIf { t < it.durationYears }?.annualAmount ?: 0.0
+        return ongoingAnnualCashFlow - temporaryExpensesAt(t) + expenseReductionAt(t) - lostIncome
+    }
+
+    private fun retirementBalanceAt(
+        t: Double,
+        retirementYear: Double,
+        capitalAtRetirement: Double,
+        taxFactor: Double
+    ): Double {
+        fun annualWithdrawal(t: Double): Double =
+            (ongoingAnnualExpenses - expenseReductionAt(t) + temporaryExpensesAt(t)) * taxFactor
+
+        var balance = capitalAtRetirement
+        var start = retirementYear
+        for (boundary in expenseBoundaries) {
+            if (boundary <= start) continue
+            if (boundary >= t) break
+            balance = advanceBalance(balance, -annualWithdrawal(start), boundary - start, r)
+            start = boundary
         }
-        val reduction = if (t >= deferredStartYears) deferredReduction else 0.0
-        val lostIncome = params.annualIncomeReduction?.takeIf { t < it.durationYears }?.annualAmount ?: 0.0
-        return ongoingAnnualCashFlow - temporaryExpenses + reduction - lostIncome
+        return advanceBalance(balance, -annualWithdrawal(start), t - start, r)
     }
 
     /**
@@ -270,102 +292,42 @@ class ProjectionEngine(val params: ProjectionParams) {
     }
 
     fun buildTrajectory(
-        precomputedYearsToRetire: Double? = null,
+        precomputedRetirement: RetirementResult? = null,
         effectiveTaxRate: Double? = null
     ): List<TrajectoryPoint> {
-        if (!params.isAgeValid || maxYears <= 0) {
-            return emptyList()
-        }
-        val totalYears = (params.lifeExpectancy - params.currentAge)
-        if (totalYears <= 0) {
-            return emptyList()
-        }
+        if (!params.isAgeValid || maxYears <= 0.0) return emptyList()
 
-        val yearsToRetire = precomputedYearsToRetire ?: findYearsToRetirement().years
-        val capAtRetirement = accumulatedCapitalAt(yearsToRetire)
-        val taxFactorAtRetirement = if (effectiveTaxRate != null) {
-            val clamped = effectiveTaxRate.coerceIn(0.0, FinancialInputLimits.MAX_EFFECTIVE_TAX_RATE)
-            if (clamped > 0.0 && clamped < 0.99) {
-                1.0 / (1.0 - clamped)
+        val retirement = precomputedRetirement ?: findYearsToRetirement()
+        val retirementYear = when (retirement.status) {
+            FireStatus.REACHED_NOW -> 0.0
+            FireStatus.REACHABLE -> retirement.years
+            FireStatus.UNREACHABLE -> null
+            FireStatus.INVALID_AGE, FireStatus.HORIZON_EXHAUSTED -> return emptyList()
+        }
+        val capitalAtRetirement = retirementYear?.let(::accumulatedCapitalAt) ?: 0.0
+        val taxFactorAtRetirement = retirementYear?.let { year ->
+            if (effectiveTaxRate == null) {
+                getTaxFactorAt(year)
             } else {
-                1.0
+                1.0 / (1.0 - effectiveTaxRate.coerceIn(0.0, FinancialInputLimits.MAX_EFFECTIVE_TAX_RATE))
             }
-        } else {
-            getTaxFactorAt(yearsToRetire)
-        }
+        } ?: 1.0
 
-        val list = mutableListOf<TrajectoryPoint>()
-        for (i in 0..totalYears) {
-            val currentYearOffset = i.toDouble()
-            val ageAtYear = params.currentAge + currentYearOffset
-            val isRetired = currentYearOffset >= yearsToRetire
-
-            // Использование единого расчета требуемого капитала
-            val required = if (isRetired) {
-                requiredCapitalAt(currentYearOffset, fixedTaxFactor = taxFactorAtRetirement)
-            } else {
-                requiredCapitalAt(currentYearOffset)
-            }
-
-            val accumulated = if (!isRetired) {
-                accumulatedCapitalAt(currentYearOffset)
-            } else {
-                val yearsSinceRetirement = currentYearOffset - yearsToRetire
-                val baseDraw = if (abs(r) > 0.0001) {
-                    ongoingAnnualExpenses * ((1.0 + r).pow(yearsSinceRetirement) - 1.0) / r
+        val years = (0..maxYears.toInt()).map(Int::toDouble)
+        val offsets = (years + listOfNotNull(retirementYear)).distinct().sorted()
+        return offsets.map { year ->
+            val isRetired = retirementYear != null && year >= retirementYear
+            TrajectoryPoint(
+                age = params.currentAge + year,
+                yearOffset = year,
+                accumulatedCapital = if (retirementYear != null && isRetired) {
+                    retirementBalanceAt(year, retirementYear, capitalAtRetirement, taxFactorAtRetirement)
                 } else {
-                    ongoingAnnualExpenses * yearsSinceRetirement
-                }
-                val savingsDraw = if (currentYearOffset > deferredStartYears && deferredReduction > 0.0) {
-                    val tauDef = currentYearOffset - maxOf(yearsToRetire, deferredStartYears)
-                    if (tauDef > 0.0) {
-                        if (abs(r) > 0.0001) {
-                            deferredReduction * ((1.0 + r).pow(tauDef) - 1.0) / r
-                        } else {
-                            deferredReduction * tauDef
-                        }
-                    } else 0.0
-                } else 0.0
-
-                var tempDraw = 0.0
-                for (temp in params.temporaryExpenses) {
-                    if (yearsToRetire < temp.durationYears) {
-                        val tauRet = minOf(currentYearOffset, temp.durationYears) - yearsToRetire
-                        if (tauRet > 0.0) {
-                            val fvTau = if (abs(r) > 0.0001) {
-                                temp.annualAmount * ((1.0 + r).pow(tauRet) - 1.0) / r
-                            } else {
-                                temp.annualAmount * tauRet
-                            }
-                            val comp = if (abs(r) > 0.0001) {
-                                fvTau * (1.0 + r).pow(currentYearOffset - minOf(currentYearOffset, temp.durationYears))
-                            } else {
-                                fvTau
-                            }
-                            tempDraw += comp
-                        }
-                    }
-                }
-                val capCompounded = if (capAtRetirement > 0.0 && abs(r) > 0.0001) {
-                    capAtRetirement * (1.0 + r).pow(yearsSinceRetirement)
-                } else {
-                    capAtRetirement
-                }
-
-                capCompounded - (baseDraw - savingsDraw + tempDraw) * taxFactorAtRetirement
-            }
-
-            list.add(
-                TrajectoryPoint(
-                    age = ageAtYear,
-                    yearOffset = currentYearOffset,
-                    accumulatedCapital = accumulated.coerceAtLeast(0.0),
-                    requiredCapital = required.coerceAtLeast(0.0),
-                    isRetired = isRetired
-                )
+                    accumulatedCapitalAt(year)
+                },
+                requiredCapital = requiredCapitalAt(year, taxFactorAtRetirement.takeIf { isRetired }),
+                isRetired = isRetired
             )
         }
-
-        return list
     }
 }

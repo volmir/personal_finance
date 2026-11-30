@@ -566,7 +566,6 @@ fun FireRetirementScreen(
                             yearsToRetire = metrics.yearsToRetirement,
                             currentAge = metrics.currentAge,
                             currencySymbol = inputData.currencySymbol,
-                            isUnreachable = isUnreachable,
                             fireStatus = metrics.fireStatus
                         )
                     }

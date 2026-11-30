@@ -13,7 +13,7 @@ Formulas and model assumptions expand on tap. Scroll positions, filters and open
 
 MODEL AND SCENARIOS
 
-FIRE uses a constant real return and the present value of future expenses. Starting capital is liquid plus financial assets minus debts not covered by property, with a zero floor. Property itself is excluded from investable capital. The model does not use the 4% rule or Trinity Study.
+FIRE uses a constant real return and the present value of future expenses. Starting capital is liquid plus financial assets minus debts not covered by property. The chart shows a deficit as negative net available capital. Property itself is excluded from investable capital. The model does not use the 4% rule or Trinity Study.
 
 CFS includes property in net worth. Readiness to live on capital income is assessed separately on the FIRE tab. A neutral CFS can coexist with a green total score.
 

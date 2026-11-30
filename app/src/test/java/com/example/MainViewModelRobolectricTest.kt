@@ -185,7 +185,7 @@ class MainViewModelRobolectricTest {
 
             assertEquals(7_200.0, viewModel.simulatedMetrics.value.annualIncome / 12.0, 0.0)
             assertEquals(base.netWorth, viewModel.simulatedMetrics.value.netWorth, 0.0)
-            assertEquals(maxOf(0.0, liquid + financial - 57_600.0),
+            assertEquals(liquid + financial - 57_600.0,
                 viewModel.simulatedTrajectory.value[1].accumulatedCapital, 0.0)
 
             viewModel.toggleScenario("pos_inheritance")

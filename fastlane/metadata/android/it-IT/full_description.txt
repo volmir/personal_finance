@@ -13,7 +13,7 @@ Formule e ipotesi sono espandibili. Posizione, filtri e suggerimenti aperti rest
 
 MODELLO E SCENARI
 
-FIRE usa un rendimento reale costante e il valore attuale delle spese future. Il capitale iniziale è dato dalle attività liquide e finanziarie meno i debiti non coperti dai beni, con un minimo di zero. I beni stessi sono esclusi dal capitale investibile. Non si usano la regola del 4% né il Trinity Study.
+FIRE usa un rendimento reale costante e il valore attuale delle spese future. Il capitale iniziale è dato dalle attività liquide e finanziarie meno i debiti non coperti dai beni. Il grafico mostra il disavanzo come capitale netto disponibile negativo. I beni stessi sono esclusi dal capitale investibile. Non si usano la regola del 4% né il Trinity Study.
 
 Il CFS include gli immobili nel patrimonio netto. La scheda FIRE valuta la possibilità di vivere dei redditi del capitale. Un CFS neutro può coesistere con un punteggio complessivo verde.
 

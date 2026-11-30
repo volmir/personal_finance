@@ -13,7 +13,7 @@ Formeln und Modellannahmen lassen sich aufklappen. Scrollpositionen, Filter und 
 
 MODELL UND SZENARIEN
 
-FIRE nutzt eine konstante Realrendite und den Barwert künftiger Ausgaben. Das Startkapital besteht aus liquiden Mitteln und Finanzanlagen abzüglich der nicht durch Sachwerte gedeckten Schulden, mindestens jedoch null. Sachwerte selbst zählen nicht zum investierbaren Kapital. Die 4%-Regel und Trinity Study werden nicht verwendet.
+FIRE nutzt eine konstante Realrendite und den Barwert künftiger Ausgaben. Das Startkapital besteht aus liquiden Mitteln und Finanzanlagen abzüglich der nicht durch Sachwerte gedeckten Schulden. Das Diagramm zeigt ein Defizit als negatives verfügbares Nettokapital. Sachwerte selbst zählen nicht zum investierbaren Kapital. Die 4%-Regel und Trinity Study werden nicht verwendet.
 
 CFS berücksichtigt Immobilien im Reinvermögen. Ob Sie von Kapitalerträgen leben können, bewertet der FIRE-Bereich. Eine neutrale CFS-Kennzahl kann mit einer grünen Gesamtnote einhergehen.
 

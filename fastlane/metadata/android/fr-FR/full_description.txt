@@ -13,7 +13,7 @@ Formules et hypothèses repliables. Position, filtres et aides ouvertes conserv�
 
 MODÈLE ET SCÉNARIOS
 
-FIRE utilise un rendement réel constant et la valeur actuelle des dépenses futures. Le capital initial correspond aux actifs liquides et financiers, moins les dettes non couvertes par les biens, avec un minimum de zéro. Les biens eux-mêmes sont exclus du capital investissable. La règle des 4 % et l’étude Trinity ne sont pas utilisées.
+FIRE utilise un rendement réel constant et la valeur actuelle des dépenses futures. Le capital initial correspond aux actifs liquides et financiers, moins les dettes non couvertes par les biens. Le graphique représente un déficit par un capital net disponible négatif. Les biens eux-mêmes sont exclus du capital investissable. La règle des 4 % et l’étude Trinity ne sont pas utilisées.
 
 Le CFS inclut l’immobilier dans le patrimoine net. L’onglet FIRE évalue la possibilité de vivre des revenus du capital. Un CFS neutre peut coexister avec une note globale verte.
 
