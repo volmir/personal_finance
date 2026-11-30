@@ -390,8 +390,7 @@ val StringsIt: AppStrings = object : AppStrings {
     override val metricUnavailableValue: String = "—"
 
     override val scoreUnavailable: String = "Punteggio non disponibile"
-    override val scoresHeaderTitle: String = "Riepilogo Punteggi"
-    override val scoresHeaderSubtitle: String = "Punteggio globale dell'audit & analisi di dettaglio"
+    override val scoresHeaderTitle: String = "Valutazione finanziaria complessiva"
     override val scoresShareReportChooser: String = "Condividi report"
     override val scoresGaugeOutOf: (max: Int) -> String = { max -> "su $max" }
     override val scoresTotalResult: (score: String) -> String = { score -> "Risultato complessivo: $score su 10" }
@@ -420,7 +419,16 @@ val StringsIt: AppStrings = object : AppStrings {
     override val debtComment3: (String) -> String = { critical -> "Superiore a $critical: Rischio critico, i debiti totali superano il valore delle attività." }
 
     override val auditorOpinionTitle: String = "Parere dell'Auditor"
-    override val auditorOpinionSubtitle: (count: Int) -> String = { count -> "Analisi su tutti i $count indicatori della scheda Metriche" }
+    override val auditorOpinionSubtitle: (count: Int) -> String = { count -> "Indicatori dell’analisi: $count" }
+    override val auditAssessmentCoverage: (coverage: Int) -> String = { coverage -> "Valutazione incompleta · considerato il $coverage% dei pesi originali. Gli indicatori non valutabili sono elencati qui sotto." }
+    override val auditUnavailableSection: (count: Int) -> String = { count -> "Indicatori senza punteggio: $count" }
+    override val auditNoScore: String = "Senza punteggio"
+    override val auditForecastOnly: String = "Ipotesi di proiezione · esclusa dal totale"
+    override val auditUnavailableBudget: String = "Entrate e spese sono pari a zero."
+    override val auditUnavailableExpenses: String = "Le spese mensili sono pari a zero."
+    override val auditUnavailableAge: String = "Il riferimento per età richiede una data di nascita valida."
+    override val auditUnavailableIncome: String = "Il riferimento per età non è disponibile con entrate pari a zero."
+    override val auditUnavailableData: String = "I dati sono insufficienti per assegnare un punteggio."
     override val shareAuditorOpinionChooser: String = "Condividi parere dell'audit"
     override val exportAuditorOpinionButtonText: String = "Esporta parere"
     override val positiveBadgeText: (count: Int) -> String = { count -> "🟢 $count positivi" }
@@ -611,28 +619,28 @@ val StringsIt: AppStrings = object : AppStrings {
     // Auditor Indicators
     override val auditCashFlowTitle: String = "Flusso di cassa (Cash Flow)"
     override val auditCashFlowPositive: String = "✅ Cash Flow (+%1${'$'}s/mese): Avanzo di bilancio. Le entrate superano le uscite, creando una capacità costante di investimento per far crescere il patrimonio."
-    override val auditCashFlowNeutral: String = "⚠️ Cash Flow (0 %1${'$'}s/mese): Bilancio in pareggio (entrate pari alle uscite). Non crei debiti. Non ci sono risorse disponibili per il risparmio, quindi questo indicatore è negativo."
-    override val auditCashFlowNegative: String = "🚨 Cash Flow (%1${'$'}s/mese): Disavanzo di bilancio! Le spese superano le entrate: la differenza va coperta con i risparmi o ricorrendo al debito. Se i rendimenti degli investimenti non compensano il disavanzo, le riserve diminuiscono."
+    override val auditCashFlowNeutral: String = "⚠️ Cash Flow (0 %1${'$'}s/mese): Bilancio in pareggio (entrate pari alle uscite). Non c’è un avanzo da risparmiare, quindi questo indicatore è negativo."
+    override val auditCashFlowNegative: String = "🚨 Cash Flow (%1${'$'}s/mese): Le spese superano le entrate. Se è previsto un prelievo dai risparmi, questi coprono il disavanzo e le riserve diminuiscono."
 
     override val auditSavingsRateTitle: String = "Tasso di risparmio"
-    override val auditSavingsRatePositive: (String, String) -> String = { value, threshold -> "✅ Capacità di risparmio (Tasso: $value): Tasso di risparmio elevato (superiore a ${threshold}%). Garantisce un accumulo costante di attivi e l'effetto dell'interesse composto." }
+    override val auditSavingsRatePositive: (String, String) -> String = { value, threshold -> "✅ Capacità di risparmio (Tasso: $value): Tasso di risparmio elevato (superiore a ${threshold}%). Mantenere questo tasso può favorire un accumulo regolare di attività." }
     override val auditSavingsRateNeutral: (String, String, String) -> String = { value, neutral, positive -> "ℹ️ Capacità di risparmio (Tasso: $value): Intervallo neutro (oltre $neutral e fino a ${positive}%). L'accumulo prosegue costantemente; l'ottimizzazione delle uscite può aiutare a superare il target di >${positive}%." }
     override val auditSavingsRateNegative: String = "🚨 Capacità di risparmio (Tasso: %1${'$'}s): Flusso di cassa nullo o negativo: il tuo reddito corrente non alimenta il capitale."
 
     override val auditEmergencyFundTitle: String = "Fondo di emergenza"
-    override val auditEmergencyFundPositive: String = "✅ Fondo di emergenza (Volume riserva: %1${'$'}s): La riserva liquida è del tutto sufficiente per coprire emergenze impreviste senza ricorrere a prestiti."
+    override val auditEmergencyFundPositive: String = "✅ Fondo di emergenza (Volume riserva: %1${'$'}s): La riserva raggiunge l’obiettivo in mesi di spese e può aiutare a coprire gli imprevisti."
     override val auditEmergencyFundNeutral: (String, String) -> String = { value, months -> "ℹ️ Fondo di emergenza (Volume riserva: $value): Riserva minima di base costituita. Si consiglia di portarla gradualmente a $months mesi di spese." }
     override val auditEmergencyFundNegative: String = "⚠️ Fondo di emergenza (Volume riserva: %1${'$'}s): Riserva criticamente bassa. Elevata vulnerabilità a imprevisti e prestiti forzati."
 
     override val auditSafetyMonthsTitle: String = "Cuscino di sicurezza (Mesi)"
     override val auditSafetyMonthsHigh: (String, String) -> String = { value, months -> "✅ Cuscino finanziario (Riserva: $value mesi): Pienamente formato con ampio margine. I rischi di perdita del reddito sono attenuati. La liquidità in eccesso oltre $months mesi dovrebbe essere investita." }
-    override val auditSafetyMonthsTarget: (String, String) -> String = { value, months -> "✅ Cuscino finanziario (Riserva: $value mesi): Obiettivo di $months mesi raggiunto. La sicurezza finanziaria primaria del nucleo familiare è garantita." }
+    override val auditSafetyMonthsTarget: (String, String) -> String = { value, months -> "✅ Cuscino finanziario (Riserva: $value mesi): L’obiettivo di $months mesi di spese è raggiunto. La riserva può aiutare a coprire gli imprevisti." }
     override val auditSafetyMonthsNeutral: (String, String) -> String = { value, months -> "ℹ️ Cuscino finanziario (Riserva: $value mesi): Riserva minima di base presente; si raccomanda di estenderla a $months mesi per maggiore resilienza." }
     override val auditSafetyMonthsNegative: (String, String, String) -> String = { value, neutral, positive -> "⚠️ Cuscino finanziario (Riserva: $value mesi): Gravemente insufficiente (sotto $neutral mesi). Rischio di trappole del debito. Priorità: costituire una riserva di ${positive} mesi con urgenza." }
 
     override val auditDebtRatioTitle: String = "Rapporto di indebitamento"
-    override val auditDebtRatioZero: String = "✅ Indebitamento (Debt Ratio: 0.00): Autonomia finanziaria assoluta — zero debiti o prestiti, il 100% degli attivi è posseduto su base netta."
-    override val auditDebtRatioConservative: String = "✅ Indebitamento (Debt Ratio: %1${'$'}s, debiti %2${'$'}s degli attivi): Indebitamento prudente e sicuro. Gli impegni sono pienamente coperti dalle attività; il rischio di credito è minimo."
+    override val auditDebtRatioZero: String = "✅ Indebitamento (Debt Ratio: 0.00): Non ci sono debiti né prestiti."
+    override val auditDebtRatioConservative: String = "✅ Indebitamento (Debt Ratio: %1${'$'}s, debiti %2${'$'}s degli attivi): Le passività sono contenute rispetto al totale delle attività."
     override val auditDebtRatioModerate: String = "ℹ️ Indebitamento (Debt Ratio: %1${'$'}s, debiti %2${'$'}s degli attivi): Livello di debito moderato. Il debito è sotto controllo ma richiede disciplina negli acquisti importanti."
     override val auditDebtRatioHigh: String = "⚠️ Attenzione: Indebitamento elevato (Debt Ratio: %1${'$'}s, debiti %2${'$'}s degli attivi)! Forte dipendenza dai creditori. Si consiglia rinegoziazione e rimborso rapido."
     override val auditDebtRatioCritical: String = "🚨 RISCHIO CRITICO: Disavanzo patrimoniale (Debt Ratio: %1${'$'}s, debiti superiori agli attivi del %2${'$'}s)! Le passività superano il valore totale delle attività. Necessaria ristrutturazione urgente."
@@ -640,10 +648,11 @@ val StringsIt: AppStrings = object : AppStrings {
     override val auditNetWorthTitle: String = "Patrimonio netto"
     override val auditNetWorthStrong: String = "✅ Patrimonio netto (Capitale proprio: %1${'$'}s): Saldo fortemente positivo. Il totale delle attività supera ampiamente le passività, offrendo basi solide."
     override val auditNetWorthBalanced: String = "ℹ️ Patrimonio netto (Capitale proprio: %1${'$'}s): Il patrimonio netto non è negativo, ma le passività superano la metà delle attività totali."
+    override val auditNetWorthNoAssets: String = "ℹ️ Patrimonio netto (%1${'$'}s): Non risultano attività né passività."
     override val auditNetWorthNegative: String = "🚨 Patrimonio netto (Saldo negativo: %1${'$'}s): Patrimonio netto negativo (insolvenza tecnica). Le passività complessive superano tutte le attività possedute."
 
     override val auditFidelityTitle: String = "Benchmark Fidelity"
-    override val auditFidelityPositive: String = "✅ Traguardo di capitale per età (Fidelity: %1${'$'}s del target): Il capitale supera la soglia raccomandata per la tua età %2${'$'}s. Traiettoria eccellente a lungo termine."
+    override val auditFidelityPositive: String = "✅ Traguardo di capitale per età (Fidelity: %1${'$'}s del target): Il capitale raggiunge il riferimento per la tua età %2${'$'}s. Traiettoria eccellente a lungo termine."
     override val auditFidelityNeutral: String = "ℹ️ Traguardo di capitale per età (Fidelity: %1${'$'}s del target): Il capitale corrisponde alle linee guida di risparmio per la tua età %2${'$'}s."
     override val auditFidelityNegativeInsolvent: String = "🚨 Traguardo di capitale per età (Fidelity): Il capitale liquido e finanziario al netto dei debiti è negativo (%1${'$'}s). Le passività impediscono il raggiungimento del traguardo %2${'$'}s."
     override val auditFidelityNegativeLagging: String = "⚠️ Traguardo di capitale per età (Fidelity: %1${'$'}s del target): In ritardo rispetto al benchmark consigliato per la tua età %2${'$'}s. Si raccomanda di accelerare il risparmio."
@@ -656,13 +665,13 @@ val StringsIt: AppStrings = object : AppStrings {
     override val auditCfsNegative: String = "🚨 Liberté finanziaria (CFS: %1${'$'}s): Rapporto negativo (%2${'$'}s). I debiti superano tutti i beni posseduti compresi gli immobili."
     override val auditCfsBuffer: (String, String) -> String = { cfs, buffer -> "📈 Libertà finanziaria (CFS: $cfs): Il patrimonio netto copre al massimo $buffer anni di spese." }
     override val auditCfsPathToIndependence: String = "Sei sulla strada per l'indipendenza, ma c'è ancora strada per il traguardo."
-    override val auditCfsCloseToIndependence: (percent: Int) -> String = { percent -> "Sei vicino: il capitale copre il $percent% dell'obiettivo. Il patrimonio netto include gli immobili; la scheda FIRE valuta la possibilità di vivere dei redditi del capitale." }
-    override val auditCfsFinanciallyIndependent: String = "Hai raggiunto l'indipendenza finanziaria: il CFS è almeno pari a 30. Il patrimonio netto include gli immobili; la scheda FIRE valuta la possibilità di vivere dei redditi del capitale."
+    override val auditCfsCloseToIndependence: (percent: Int) -> String = { percent -> "Il patrimonio netto è circa il $percent% dell’obiettivo CFS. Il patrimonio netto include gli immobili; la scheda FIRE valuta la possibilità di vivere dei redditi del capitale." }
+    override val auditCfsFinanciallyIndependent: (threshold: String) -> String = { threshold -> "È stata raggiunta la soglia CFS di $threshold. Il patrimonio netto include gli immobili. La scheda FIRE valuta la possibilità di vivere dei redditi del capitale." }
 
     override val auditRealReturnTitle: String = "Rendimento reale del capitale"
-    override val auditRealReturnPositive: String = "✅ Rendimento reale (+%1${'$'}s): Il rendimento supera l'inflazione (%2${'$'}s contro %3${'$'}s). Il capitale è protetto dall'erosione e accresce il potere d'acquisto."
-    override val auditRealReturnNeutral: String = "ℹ️ Rendimento reale (0.0%): Il rendimento compensa esattamente l'inflazione. Il capitale mantiene il valore nominale ma non cresce in termini reali."
-    override val auditRealReturnNegative: String = "⚠️ Rendimento reale (%1${'$'}s): L'inflazione (%2${'$'}s) supera i rendimenti (%3${'$'}s). Erosione silenziosa dei risparmi e perdita di potere d'acquisto."
+    override val auditRealReturnPositive: String = "✅ Rendimento reale (+%1${'$'}s): Con le ipotesi inserite, il rendimento supera l’inflazione (%2${'$'}s contro %3${'$'}s). Il potere d’acquisto cresce nella proiezione."
+    override val auditRealReturnNeutral: String = "ℹ️ Rendimento reale (%1${'$'}s): Con le ipotesi inserite, il rendimento compensa l’inflazione. Il potere d’acquisto rimane stabile nella proiezione."
+    override val auditRealReturnNegative: String = "⚠️ Rendimento reale (%1${'$'}s): Con le ipotesi inserite, l’inflazione (%2${'$'}s) supera il rendimento (%3${'$'}s). Il potere d’acquisto diminuisce nella proiezione."
 
     // Export Summary
     override val exportHeaderTitle: String = "📊 REPORT FINANZIARIO — FINANZE E FIRE"

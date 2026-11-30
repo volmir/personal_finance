@@ -6,6 +6,7 @@ import android.content.Intent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -30,19 +31,20 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.model.FinancialInputData
+import com.example.domain.AuditIndicatorAnalysis
 import com.example.domain.AuditorAnalysisGenerator
 import com.example.domain.FinanceCalculator
 import com.example.domain.model.AuditIndicatorStatus
 import com.example.ui.screens.AuditOpinionIndicatorItem
 import com.example.ui.screens.AuditScoreScreen
 import com.example.domain.FinancialAssessmentSummaryGenerator
+import com.example.domain.model.FinancialAssessmentComponent
 import com.example.domain.model.FinancialAssessmentId
 import com.example.ui.theme.MyApplicationTheme
 import com.example.util.Formatters
@@ -52,7 +54,6 @@ import com.example.util.localization.LocalAppStrings
 import com.example.util.localization.StringsRu
 import com.example.util.localization.getAppStrings
 import java.time.LocalDate
-import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -168,17 +169,25 @@ class AuditScoreScreenRobolectricTest {
 
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    fun `breakdown keeps four compact rows and full heading at standard viewport`() {
-        val input = FinancialInputData.defaultData()
+    fun `audit shows nine ordered indicator cards with base scores and no separate breakdown`() {
+        val input = FinancialInputData.defaultData().copy(birthDate = "invalid-date")
         val metrics = FinanceCalculator.calculate(input, today = LocalDate.of(2025, 1, 1))
-        val language = mutableStateOf(AppLanguage.RU)
-        val dark = mutableStateOf(false)
+        val lang = AppLanguage.RU
+        val strings = StringsRu
+        val opinion = AuditorAnalysisGenerator.generate(input, metrics, lang)
+        val groups = listOf(opinion.positive, opinion.neutral, opinion.negative, opinion.unavailable)
+        val sections = listOf(
+            strings.positiveSectionTitle(opinion.positive.size),
+            strings.neutralSectionTitle(opinion.neutral.size),
+            strings.negativeSectionTitle(opinion.negative.size),
+            strings.auditUnavailableSection(opinion.unavailable.size)
+        )
+        val items = groups.flatten()
+        assertEquals(FinancialAssessmentId.values().map { it.stableId }.toSet(), items.map { it.id }.toSet())
+
         composeRule.setContent {
-            CompositionLocalProvider(
-                LocalAppLanguage provides language.value,
-                LocalAppStrings provides getAppStrings(language.value)
-            ) {
-                MyApplicationTheme(darkTheme = dark.value) {
+            CompositionLocalProvider(LocalAppLanguage provides lang, LocalAppStrings provides strings) {
+                MyApplicationTheme(darkTheme = false) {
                     Box(Modifier.width(360.dp)) {
                         AuditScoreScreen(inputData = input, metrics = metrics)
                     }
@@ -186,58 +195,100 @@ class AuditScoreScreenRobolectricTest {
             }
         }
 
-        for (lang in listOf(AppLanguage.RU)) {
-            composeRule.runOnIdle {
-                language.value = lang
-            }
-            val strings = getAppStrings(lang)
-            composeRule.onNode(hasScrollAction()).performScrollToNode(hasTestTag("scores_breakdown_card"))
-            val heading = composeRule.onNodeWithTag("scores_breakdown_title", useUnmergedTree = true)
-            heading.assertTextEquals(strings.scoresBreakdownTitle)
-                .assert(hasAnyAncestor(hasTestTag("scores_breakdown_card")))
-            val layouts = mutableListOf<TextLayoutResult>()
-            heading.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
-            val layout = layouts.single()
-            assertEquals("$lang heading lines", 1, layout.lineCount)
-            // Semantics may recreate an intrinsic-width paragraph; compare actual line extents.
-            assertTrue("$lang heading must fit at 360dp, scale 1.0", !layout.didOverflowHeight &&
-                layout.getLineRight(0) - layout.getLineLeft(0) <= heading.fetchSemanticsNode().size.width + 0.5f)
-            assertTrue("$lang heading must not be ellipsized", !layout.isLineEllipsized(0))
-            assertEquals(14.sp, layout.layoutInput.style.fontSize)
-            assertEquals(20.sp, layout.layoutInput.style.lineHeight)
-            assertEquals(FontWeight.Bold, layout.layoutInput.style.fontWeight)
+        val list = composeRule.onNode(hasScrollAction())
+        val header = hasAnyAncestor(hasTestTag("audit_score_header_card"))
+        val title = composeRule.onNode(header and hasText(strings.scoresHeaderTitle), useUnmergedTree = true)
+        val share = composeRule.onNodeWithTag("share_audit_button")
+        title.assertIsDisplayed()
+        share.assertIsDisplayed().assert(hasClickAction())
+        assertTrue(title.getUnclippedBoundsInRoot().right <= share.getUnclippedBoundsInRoot().left)
+        assertTextFits(title)
+        composeRule.onNodeWithTag("score_gauge").assertIsDisplayed()
+        composeRule.onNodeWithTag("audit_assessment_coverage")
+            .assertTextEquals(strings.auditAssessmentCoverage(metrics.scores.coveragePercent))
 
-            val rows = listOf(
-                Triple("score_savings_rate", strings.metricSavingsRateTitle,
-                    Formatters.formatPercent(metrics.savingsRate, lang) to requireNotNull(metrics.scores.components.scoreOf(FinancialAssessmentId.SAVINGS_RATE))),
-                Triple("score_safety_months", strings.metricSafetyMonthsTitle,
-                    String.format(Locale.ROOT, strings.safetyMonthsValueFormat, Formatters.formatRatio(metrics.safetyMonths, lang)) to requireNotNull(metrics.scores.components.scoreOf(FinancialAssessmentId.SAFETY_MONTHS))),
-                Triple("score_debt_ratio", strings.metricDebtRatioTitle,
-                    Formatters.formatRatio(metrics.debtRatio, lang) to requireNotNull(metrics.scores.components.scoreOf(FinancialAssessmentId.DEBT_RATIO))),
-                Triple("score_cfs", strings.metricCfsTitle,
-                    Formatters.formatRatio(metrics.financialFreedomRatio, lang) to requireNotNull(metrics.scores.components.scoreOf(FinancialAssessmentId.CFS)))
-            )
-            var previousBottom = heading.getUnclippedBoundsInRoot().bottom
-            for ((index, rowData) in rows.withIndex()) {
-                val (tag, title, valueAndScore) = rowData
-                val (value, score) = valueAndScore
-                val row = composeRule.onNodeWithTag(tag, useUnmergedTree = true)
-                row.assert(hasAnyAncestor(hasTestTag("scores_breakdown_card")))
-                val bounds = row.getUnclippedBoundsInRoot()
-                val expectedGap = if (index == 0) 8.dp else 12.dp
-                assertEquals("$tag has an internal ${expectedGap.value}dp gap", expectedGap, bounds.top - previousBottom)
-                previousBottom = bounds.bottom
-                // Exactly title, current value and badge: no explanatory paragraph.
-                val descendants = hasAnyAncestor(hasTestTag(tag))
-                composeRule.onAllNodes(descendants and SemanticsMatcher.keyIsDefined(SemanticsProperties.Text), useUnmergedTree = true)
-                    .assertCountEquals(3)
-                for (text in listOf(title, "${strings.scoreValuePrefix} $value", strings.scoreOutOfTen(score))) {
-                    composeRule.onNode(descendants and hasText(text), useUnmergedTree = true).assertExists()
+        list.performScrollToIndex(1)
+        composeRule.onNodeWithTag("auditor_opinion_card").assertIsDisplayed()
+        for (tag in listOf("scores_breakdown_card", "scores_breakdown_title",
+            "score_savings_rate", "score_safety_months", "score_debt_ratio", "score_cfs")) {
+            composeRule.onNodeWithTag(tag, useUnmergedTree = true).assertDoesNotExist()
+            composeRule.onNodeWithTag("${tag}_progress", useUnmergedTree = true).assertDoesNotExist()
+        }
+        composeRule.onAllNodes(
+            SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo),
+            useUnmergedTree = true
+        ).assertCountEquals(0)
+        val audit = hasAnyAncestor(hasTestTag("auditor_opinion_card"))
+        for (text in listOf(
+            strings.auditorOpinionSubtitle(9),
+            strings.positiveBadgeText(opinion.positive.size),
+            strings.neutralBadgeText(opinion.neutral.size),
+            strings.negativeBadgeText(opinion.negative.size)
+        )) {
+            composeRule.onAllNodes(audit and hasText(text), useUnmergedTree = true).assertCountEquals(1)
+        }
+
+        var previousBottom = composeRule.onNodeWithTag("auditor_opinion_card").getUnclippedBoundsInRoot().top
+        for ((index, group) in groups.withIndex()) {
+            val section = composeRule.onNode(audit and hasText(sections[index]), useUnmergedTree = true)
+            val sectionBounds = section.getUnclippedBoundsInRoot()
+            assertTrue(sectionBounds.top >= previousBottom)
+            previousBottom = sectionBounds.bottom
+            for (item in group) {
+                val tag = "audit_indicator_${item.id}"
+                val card = composeRule.onNodeWithTag(tag, useUnmergedTree = true)
+                val cardBounds = card.getUnclippedBoundsInRoot()
+                assertTrue("$tag follows its section and previous items", cardBounds.top >= previousBottom)
+                previousBottom = cardBounds.bottom
+                composeRule.onAllNodes(hasTestTag(tag), useUnmergedTree = true).assertCountEquals(1)
+
+                val expectedScore = metrics.scores.components.scoreOf(item.component.id)
+                val scoreText = expectedScore?.let { strings.scoreSlashOutOfTen(it.toString()) } ?: strings.auditNoScore
+                val child = hasAnyAncestor(hasTestTag(tag))
+                val label = composeRule.onNode(child and hasTestTag("audit_item_title"), useUnmergedTree = true)
+                    .assert(hasText(item.title, substring = true))
+                val score = composeRule.onNode(child and hasTestTag("audit_item_score"), useUnmergedTree = true)
+                    .assertTextEquals(scoreText)
+                val labelBounds = label.getUnclippedBoundsInRoot()
+                val scoreBounds = score.getUnclippedBoundsInRoot()
+                assertTrue("$tag title and score do not overlap", labelBounds.right <= scoreBounds.left)
+                assertTrue("$tag score stays inside the card", scoreBounds.right <= cardBounds.right)
+                assertTextFits(label)
+                assertTextFits(score)
+                if (expectedScore == null) {
+                    composeRule.onNode(child and hasText(item.text), useUnmergedTree = true).assertExists()
                 }
-                val progress = composeRule.onNodeWithTag("${tag}_progress", useUnmergedTree = true)
-                progress.assert(hasAnyAncestor(hasTestTag(tag)))
-                assertEquals(score / 10f, progress.fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].current)
             }
+        }
+        composeRule.onNode(
+            hasAnyAncestor(hasTestTag("audit_indicator_real_return")) and hasText(strings.auditForecastOnly),
+            useUnmergedTree = true
+        ).assertExists()
+        list.performScrollToIndex(2)
+        composeRule.onNodeWithTag("developer_disclaimer_card").assertIsDisplayed()
+    }
+
+    private fun assertTextFits(node: androidx.compose.ui.test.SemanticsNodeInteraction) {
+        val semantics = node.fetchSemanticsNode()
+        val layouts = mutableListOf<TextLayoutResult>()
+        semantics.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
+        val layout = layouts.single()
+        assertTrue(!layout.didOverflowHeight)
+        for (index in 0 until layout.lineCount) {
+            assertTrue(!layout.isLineEllipsized(index))
+            assertTrue(layout.getLineRight(index) - layout.getLineLeft(index) <= semantics.size.width + 0.5f)
+        }
+    }
+
+    @Composable
+    private fun testIndicator(text: String, status: AuditIndicatorStatus, id: FinancialAssessmentId, title: String = id.stableId) {
+        val score = when (status) {
+            AuditIndicatorStatus.POSITIVE -> 8
+            AuditIndicatorStatus.NEUTRAL -> 6
+            AuditIndicatorStatus.NEGATIVE -> 2
+        }
+        CompositionLocalProvider(LocalAppStrings provides StringsRu) {
+            AuditOpinionIndicatorItem(AuditIndicatorAnalysis(FinancialAssessmentComponent(id, score), title, status, text))
         }
     }
 
@@ -245,16 +296,20 @@ class AuditScoreScreenRobolectricTest {
     fun `fallback icon depends only on status and ignores numbers debt words and embedded icons`() {
         val current = mutableStateOf(AuditIndicatorStatus.POSITIVE to "30")
         composeRule.setContent {
-            AuditOpinionIndicatorItem(text = current.value.second, status = current.value.first, id = "fallback")
+            testIndicator(current.value.second, current.value.first, FinancialAssessmentId.CFS)
         }
         for ((status, icon) in listOf(
             AuditIndicatorStatus.POSITIVE to "✅", AuditIndicatorStatus.NEUTRAL to "ℹ️", AuditIndicatorStatus.NEGATIVE to "⚠️"
         )) {
             for (text in listOf("30", "< 0", "долг", "debt", "value 🎉")) {
                 composeRule.runOnIdle { current.value = status to text }
-                val node = composeRule.onNodeWithTag("audit_indicator_fallback").fetchSemanticsNode()
+                val node = composeRule.onNodeWithTag("audit_indicator_cfs").fetchSemanticsNode()
                 val displayed = node.config[SemanticsProperties.Text].joinToString(" ") { it.text }
-                assertEquals("$icon $text", displayed)
+                assertEquals("$icon cfs ${StringsRu.scoreSlashOutOfTen(when (status) {
+                    AuditIndicatorStatus.POSITIVE -> "8"
+                    AuditIndicatorStatus.NEUTRAL -> "6"
+                    AuditIndicatorStatus.NEGATIVE -> "2"
+                })} $text", displayed)
             }
         }
     }
@@ -262,10 +317,10 @@ class AuditScoreScreenRobolectricTest {
     @Test
     fun `CFS indicator in analytics block displays leading icon on positive status`() {
         composeRule.setContent {
-            AuditOpinionIndicatorItem(
+            testIndicator(
                 text = "КФС 5..15 — Доходы от капитала могут приносить вам существенную прибавку. Инфляция все более значительно влияет на капитал",
                 status = AuditIndicatorStatus.POSITIVE,
-                id = "cfs"
+                id = FinancialAssessmentId.CFS
             )
         }
 
@@ -282,10 +337,10 @@ class AuditScoreScreenRobolectricTest {
     @Test
     fun `CFS indicator in analytics block displays alert icon when CFS is in debt`() {
         composeRule.setContent {
-            AuditOpinionIndicatorItem(
+            testIndicator(
                 text = "🚨 КФС < 0 — Вы в долгах",
                 status = AuditIndicatorStatus.NEGATIVE,
-                id = "cfs"
+                id = FinancialAssessmentId.CFS
             )
         }
 
@@ -302,10 +357,10 @@ class AuditScoreScreenRobolectricTest {
     @Test
     fun `CFS indicator in analytics block displays warning icon when CFS is low capital`() {
         composeRule.setContent {
-            AuditOpinionIndicatorItem(
+            testIndicator(
                 text = "КФС 0.5..2 — Вы начали формировать свой финансовый капитал",
                 status = AuditIndicatorStatus.NEGATIVE,
-                id = "cfs"
+                id = FinancialAssessmentId.CFS
             )
         }
 
@@ -322,10 +377,10 @@ class AuditScoreScreenRobolectricTest {
     @Test
     fun `CFS indicator in analytics block displays info icon when CFS is neutral investing`() {
         composeRule.setContent {
-            AuditOpinionIndicatorItem(
+            testIndicator(
                 text = "КФС 2..5 — Вы можете начать заниматься долгосрочными инвестициями",
                 status = AuditIndicatorStatus.NEUTRAL,
-                id = "cfs"
+                id = FinancialAssessmentId.CFS
             )
         }
 
@@ -343,10 +398,11 @@ class AuditScoreScreenRobolectricTest {
     fun `CFS indicator preserves existing leading icon without duplication`() {
         val originalText = "✅ Чистый капитал (Собственные средства: 187 200,00 ₽): Положительный чистый баланс"
         composeRule.setContent {
-            AuditOpinionIndicatorItem(
+            testIndicator(
                 text = originalText,
                 status = AuditIndicatorStatus.POSITIVE,
-                id = "net_worth"
+                id = FinancialAssessmentId.NET_WORTH,
+                title = "Чистый капитал"
             )
         }
 
@@ -354,7 +410,10 @@ class AuditScoreScreenRobolectricTest {
         val textList = node.config.getOrElse(SemanticsProperties.Text) { emptyList() }
         val displayedText = textList.joinToString(" ") { it.text }
 
-        assertEquals(originalText, displayedText)
+        assertEquals(
+            "✅ Чистый капитал ${StringsRu.scoreSlashOutOfTen("8")} (Собственные средства: 187 200,00 ₽): Положительный чистый баланс",
+            displayedText
+        )
     }
 
     @Test
@@ -368,11 +427,9 @@ class AuditScoreScreenRobolectricTest {
         val item = opinion.negative.first { it.id == "cash_flow" }
 
         composeRule.setContent {
-            AuditOpinionIndicatorItem(
-                text = item.text,
-                status = item.status,
-                id = item.id
-            )
+            CompositionLocalProvider(LocalAppStrings provides StringsRu) {
+                AuditOpinionIndicatorItem(item)
+            }
         }
 
         val node = composeRule.onNodeWithTag("audit_indicator_cash_flow").fetchSemanticsNode()
@@ -431,7 +488,7 @@ class AuditScoreScreenRobolectricTest {
         // Кнопка находится после всего текста заключения и закрывает карточку.
         val buttonBounds = exportButton.getUnclippedBoundsInRoot()
         val cardBounds = composeRule.onNodeWithTag("auditor_opinion_card").getUnclippedBoundsInRoot()
-        (opinion.positive + opinion.neutral + opinion.negative).forEach { item ->
+        (opinion.positive + opinion.neutral + opinion.negative + opinion.unavailable).forEach { item ->
             val textBounds = composeRule.onNodeWithTag("audit_indicator_${item.id}").getUnclippedBoundsInRoot()
             assertTrue(
                 "Audit item '${item.id}' must be above the export button",
@@ -469,6 +526,8 @@ class AuditScoreScreenRobolectricTest {
 
         // В карточке финансовой оценки осталась только прежняя иконка «Поделиться отчётом».
         composeRule.onNodeWithTag("audit_score_header_card").assertExists()
+        assertTrue(metrics.scores.isComplete)
+        composeRule.onNodeWithTag("audit_assessment_coverage").assertDoesNotExist()
         composeRule.onAllNodes(
             hasClickAction() and hasAnyAncestor(hasTestTag("audit_score_header_card")),
             useUnmergedTree = true

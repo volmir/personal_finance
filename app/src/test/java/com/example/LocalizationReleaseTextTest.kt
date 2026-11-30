@@ -188,6 +188,14 @@ class LocalizationReleaseTextTest {
             AppLanguage.RU to "недвижимость", AppLanguage.EN to "property", AppLanguage.DE to "Immobilien",
             AppLanguage.FR to "immobilier", AppLanguage.IT to "immobili", AppLanguage.ES to "inmuebles"
         )
+        val thresholdPhrases = mapOf(
+            AppLanguage.RU to "Достигнут уровень КФС не менее 30.",
+            AppLanguage.EN to "The CFS threshold of 30 has been reached.",
+            AppLanguage.DE to "Der CFS-Schwellenwert von 30 ist erreicht.",
+            AppLanguage.FR to "Le seuil de 30 du CFS est atteint.",
+            AppLanguage.IT to "È stata raggiunta la soglia CFS di 30.",
+            AppLanguage.ES to "Se ha alcanzado el umbral de CFS de 30."
+        )
         for (cfs in listOf(FinancialMetricEvaluator.CFS_THRESHOLD_STABILITY, FinancialMetricEvaluator.CFS_THRESHOLD_INDEPENDENCE)) {
             val input = FinancialInputData.usAverageData().copy(
                 monthlyExpenses = 1_000.0, liquidAssets = 0.0, financialAssets = 0.0,
@@ -199,6 +207,9 @@ class LocalizationReleaseTextTest {
                 val text = AuditorAnalysisGenerator.generate(input, metrics, lang).positive.single { it.id == "cfs" }.text
                 assertTrue("$lang: $text", text.contains(property, ignoreCase = true))
                 assertTrue("$lang: $text", text.contains("FIRE"))
+                if (cfs == FinancialMetricEvaluator.CFS_THRESHOLD_INDEPENDENCE) {
+                    assertTrue("$lang: $text", text.startsWith("🎉 ${thresholdPhrases.getValue(lang)}"))
+                }
             }
         }
     }
@@ -227,6 +238,16 @@ class LocalizationReleaseTextTest {
             val itemTenPercent = AuditorAnalysisGenerator.generate(inputTenPercent, metricsTenPercent, lang).neutral.single { it.id == "net_worth" }
             assertEquals(String.format(Locale.ROOT, getAppStrings(lang).auditNetWorthBalanced, Formatters.formatMoney(100.0, inputTenPercent.currencySymbol, lang)), itemTenPercent.text)
             assertTrue("$lang: ${itemTenPercent.text}", itemTenPercent.text.endsWith(balance))
+
+            val inputNoAssets = inputZero.copy(liquidAssets = 0.0, liabilities = 0.0)
+            val metricsNoAssets = FinanceCalculator.calculate(inputNoAssets, today = today)
+            val itemNoAssets = AuditorAnalysisGenerator.generate(inputNoAssets, metricsNoAssets, lang)
+                .neutral.single { it.id == "net_worth" }
+            val strings = getAppStrings(lang)
+            val zeroAmount = Formatters.formatMoney(0.0, inputNoAssets.currencySymbol, lang)
+            assertEquals(5, itemNoAssets.component.score)
+            assertEquals(String.format(Locale.ROOT, strings.auditNetWorthNoAssets, zeroAmount), itemNoAssets.text)
+            assertFalse(itemNoAssets.text.contains(balance))
         }
     }
 

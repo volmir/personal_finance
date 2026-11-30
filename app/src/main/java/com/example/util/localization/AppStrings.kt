@@ -209,7 +209,6 @@ interface AppStrings {
     // Scores Screen
     val scoreUnavailable: String
     val scoresHeaderTitle: String
-    val scoresHeaderSubtitle: String
     val scoresShareReportChooser: String
     val scoresGaugeOutOf: (max: Int) -> String
     val scoresTotalResult: (score: String) -> String
@@ -226,6 +225,15 @@ interface AppStrings {
 
     val auditorOpinionTitle: String
     val auditorOpinionSubtitle: (count: Int) -> String
+    val auditAssessmentCoverage: (coverage: Int) -> String
+    val auditUnavailableSection: (count: Int) -> String
+    val auditNoScore: String
+    val auditForecastOnly: String
+    val auditUnavailableBudget: String
+    val auditUnavailableExpenses: String
+    val auditUnavailableAge: String
+    val auditUnavailableIncome: String
+    val auditUnavailableData: String
     val shareAuditorOpinionChooser: String
     val exportAuditorOpinionButtonText: String
     val positiveBadgeText: (count: Int) -> String
@@ -499,6 +507,7 @@ interface AppStrings {
     val auditNetWorthTitle: String
     val auditNetWorthStrong: String
     val auditNetWorthBalanced: String
+    val auditNetWorthNoAssets: String
     val auditNetWorthNegative: String
 
     val auditFidelityTitle: String
@@ -516,7 +525,7 @@ interface AppStrings {
     val auditCfsBuffer: (cfs: String, buffer: String) -> String
     val auditCfsPathToIndependence: String
     val auditCfsCloseToIndependence: (percent: Int) -> String
-    val auditCfsFinanciallyIndependent: String
+    val auditCfsFinanciallyIndependent: (threshold: String) -> String
 
     val auditRealReturnTitle: String
     val auditRealReturnPositive: String

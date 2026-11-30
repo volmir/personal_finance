@@ -10,6 +10,8 @@ import com.example.domain.FinancialAssessmentSummaryGenerator
 import com.example.domain.model.FinancialAssessmentId
 import com.example.util.Formatters
 import com.example.util.localization.AppLanguage
+import com.example.util.localization.getAppStrings
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -24,10 +26,10 @@ class AuditorAnalysisTest {
         val explanations = mapOf(
             AppLanguage.RU to "Свободного ресурса для накоплений нет, поэтому показатель негативный.",
             AppLanguage.EN to "There is no surplus available for savings, so this indicator is negative.",
-            AppLanguage.DE to "Es bleibt kein Überschuss zum Sparen, daher wird dieser Indikator negativ bewertet.",
-            AppLanguage.FR to "Aucun surplus n'est disponible pour épargner, cet indicateur est donc négatif.",
-            AppLanguage.IT to "Non ci sono risorse disponibili per il risparmio, quindi questo indicatore è negativo.",
-            AppLanguage.ES to "No hay recursos disponibles para ahorrar, por lo que este indicador es negativo."
+            AppLanguage.DE to "Es bleibt kein Überschuss zum Sparen, daher wird diese Kennzahl negativ bewertet.",
+            AppLanguage.FR to "Aucun excédent n’est disponible pour épargner, cet indicateur est donc négatif.",
+            AppLanguage.IT to "Non c’è un avanzo da risparmiare, quindi questo indicatore è negativo.",
+            AppLanguage.ES to "No hay excedente para ahorrar, por lo que el indicador es negativo."
         )
 
         assertEquals(0.0, metrics.cashFlow, 0.0)
@@ -123,8 +125,8 @@ class AuditorAnalysisTest {
             )
             val metrics = FinanceCalculator.calculate(input)
             val opinion = AuditorAnalysisGenerator.generate(input, metrics, AppLanguage.RU)
-            return (opinion.positive + opinion.neutral + opinion.negative)
-                .first { it.id == "savings_rate" }.status
+            return requireNotNull((opinion.positive + opinion.neutral + opinion.negative)
+                .first { it.id == "savings_rate" }.status)
         }
 
         assertEquals(AuditIndicatorStatus.NEGATIVE, savingsRateStatus(0.0))
@@ -177,6 +179,69 @@ class AuditorAnalysisTest {
     }
 
     @Test
+    fun `unscored reserve and capital ratios explain zero expenses without displaying fallback values`() {
+        val input = FinancialInputData.usAverageData().copy(monthlyExpenses = 0.0)
+        val metrics = FinanceCalculator.calculate(input, today = LocalDate.of(2026, 11, 6))
+        val expectedUnavailable = setOf(
+            FinancialAssessmentId.EMERGENCY_FUND, FinancialAssessmentId.SAFETY_MONTHS, FinancialAssessmentId.CFS
+        )
+        for (lang in AppLanguage.values()) {
+            val strings = getAppStrings(lang)
+            val opinion = AuditorAnalysisGenerator.generate(input, metrics, lang)
+            val items = opinion.positive + opinion.neutral + opinion.negative + opinion.unavailable
+            assertEquals(9, opinion.totalCount)
+            assertEquals(FinancialAssessmentId.values().toSet(), items.map { it.component.id }.toSet())
+            items.forEach { assertEquals(metrics.scores.components[it.component.id], it.component) }
+            assertEquals(expectedUnavailable, opinion.unavailable.map { it.component.id }.toSet())
+            assertTrue(opinion.unavailable.all { it.status == null && it.text.endsWith(strings.auditUnavailableExpenses) })
+            assertEquals(strings.auditUnavailableExpenses, opinion.unavailable.single { it.id == "safety_months" }.text)
+            assertEquals(strings.auditUnavailableExpenses, opinion.unavailable.single { it.id == "cfs" }.text)
+            val reserve = Formatters.formatMoney(metrics.emergencyFund, input.currencySymbol, lang)
+            assertTrue(opinion.unavailable.single { it.id == "emergency_fund" }.text.startsWith(reserve))
+            assertTrue(strings.auditAssessmentCoverage(metrics.scores.coveragePercent).contains(metrics.scores.coveragePercent.toString()))
+            assertTrue(strings.auditUnavailableSection(3).contains("3"))
+            assertTrue(strings.auditNoScore.isNotBlank())
+            assertTrue(strings.auditForecastOnly.isNotBlank())
+        }
+
+        val noIncome = input.copy(monthlyIncome = 0.0, monthlyExpenses = 1_000.0)
+        val noIncomeMetrics = FinanceCalculator.calculate(noIncome, today = LocalDate.of(2026, 11, 6))
+        val opinion = AuditorAnalysisGenerator.generate(noIncome, noIncomeMetrics)
+        assertTrue(opinion.unavailable.single().text.contains(getAppStrings(AppLanguage.RU).auditUnavailableIncome))
+        assertTrue(opinion.negative.any { it.id == "cash_flow" && it.component.score == 0 })
+    }
+
+    @Test
+    fun `audit language presents all real return signs as projections and deficit as possible drawdown`() {
+        val phrases = mapOf(
+            AppLanguage.RU to ("При введённых допущениях" to "При плановом расходовании накоплений"),
+            AppLanguage.EN to ("Under the assumptions entered" to "If this is a planned drawdown"),
+            AppLanguage.DE to ("Unter den eingegebenen Annahmen" to "Bei einer geplanten Entnahme"),
+            AppLanguage.FR to ("Selon les hypothèses saisies" to "En cas de prélèvement prévu sur l’épargne"),
+            AppLanguage.IT to ("Con le ipotesi inserite" to "Se è previsto un prelievo dai risparmi"),
+            AppLanguage.ES to ("Con los supuestos introducidos" to "Si está previsto usar los ahorros")
+        )
+        val input = FinancialInputData.usAverageData().copy(monthlyIncome = 1_000.0, monthlyExpenses = 2_000.0, inflationPercent = 3.0)
+        for ((status, nominalReturn) in listOf(
+            AuditIndicatorStatus.POSITIVE to 6.0,
+            AuditIndicatorStatus.NEUTRAL to 3.0,
+            AuditIndicatorStatus.NEGATIVE to 1.0
+        )) {
+            val profile = input.copy(nominalReturnPercent = nominalReturn)
+            val metrics = FinanceCalculator.calculate(profile, today = LocalDate.of(2026, 11, 6))
+            for ((lang, expected) in phrases) {
+                val opinion = AuditorAnalysisGenerator.generate(profile, metrics, lang)
+                val forecast = (opinion.positive + opinion.neutral + opinion.negative).single { it.id == "real_return" }
+                assertEquals(status, forecast.status)
+                assertTrue(forecast.component.isForecastOnly)
+                assertTrue("$lang $status: ${forecast.text}", forecast.text.contains(expected.first))
+                assertTrue(forecast.text.contains(Formatters.formatPercent(metrics.realReturnPercent, lang)))
+                assertTrue(opinion.negative.single { it.id == "cash_flow" }.text.contains(expected.second))
+            }
+        }
+    }
+
+    @Test
     fun testExportSummaryContents() {
         val input = FinancialInputData.russiaAverageData()
         val metrics = FinanceCalculator.calculate(input)
@@ -202,17 +267,52 @@ class AuditorAnalysisTest {
     }
 
     @Test
-    fun `unavailable Fidelity is omitted from audit and export`() {
+    fun `unavailable Fidelity is explained in the audit and excluded from the qualitative export`() {
         val input = FinancialInputData(birthDate = "invalid-date", monthlyIncome = 100_000.0)
         val metrics = FinanceCalculator.calculate(input)
 
         assertFalse(metrics.isFidelityAvailable)
         val opinion = AuditorAnalysisGenerator.generate(input, metrics, AppLanguage.RU)
         assertFalse((opinion.positive + opinion.neutral + opinion.negative).any { it.id == "fidelity" })
+        val fidelity = opinion.unavailable.single { it.id == "fidelity" }
+        assertEquals(null, fidelity.status)
+        assertEquals(null, fidelity.component.score)
+        assertTrue(fidelity.text.contains("корректная дата рождения"))
+        assertEquals(9, opinion.totalCount)
+        val audit = opinion.toFormattedShareText(input, metrics, AppLanguage.RU)
+        assertFalse(audit.contains(fidelity.text))
+        assertFalse(Regex("""\d+\s*/\s*10""").containsMatchIn(audit))
 
         val export = AuditorAnalysisGenerator.generateExportSummary(input, metrics, AppLanguage.RU)
         assertFalse(export.contains("100%"))
         assertTrue(export.contains(com.example.util.localization.getAppStrings(com.example.util.localization.AppLanguage.RU).metricUnavailableValue))
+    }
+
+    @Test
+    fun `Fidelity at the age benchmark is described as meeting it in all locales`() {
+        val today = LocalDate.of(2026, 11, 6)
+        val input = FinancialInputData(
+            birthDate = today.minusYears(25).toString(),
+            monthlyIncome = 1_000.0,
+            liquidAssets = 6_000.0,
+            financialAssets = 0.0,
+            propertyAssets = 0.0,
+            liabilities = 0.0
+        )
+        val metrics = FinanceCalculator.calculate(input, today = today)
+        assertEquals(100.0, metrics.fidelityPercent, 0.0)
+        val descriptions = mapOf(
+            AppLanguage.RU to "Капитал достиг возрастного ориентира",
+            AppLanguage.EN to "Capital meets the benchmark for your age",
+            AppLanguage.DE to "Das Kapital erreicht den Richtwert für Ihr Alter",
+            AppLanguage.FR to "Votre capital atteint le repère pour votre âge",
+            AppLanguage.IT to "Il capitale raggiunge il riferimento per la tua età",
+            AppLanguage.ES to "Tu capital alcanza la referencia para tu edad"
+        )
+        for ((lang, description) in descriptions) {
+            val item = AuditorAnalysisGenerator.generate(input, metrics, lang).positive.single { it.id == "fidelity" }
+            assertTrue("$lang: ${item.text}", item.text.contains(description))
+        }
     }
 
     @Test
@@ -275,13 +375,13 @@ class AuditorAnalysisTest {
 
         assertEquals("✅ " + FinancialMetricEvaluator.getCfsStageDescription(14.0, AppLanguage.RU), cfsOpinion(14.0))
         val propertyAndFireRu = " Чистый капитал включает недвижимость; готовность жить на доход от капитала показывает вкладка FIRE."
-        assertEquals("✅ Вы близки: капитал покрывает 50% от целевого.$propertyAndFireRu", cfsOpinion(15.0))
-        assertEquals("✅ Вы близки: капитал покрывает 80% от целевого.$propertyAndFireRu", cfsOpinion(24.0))
-        assertEquals("✅ Вы близки: капитал покрывает 100% от целевого.$propertyAndFireRu", cfsOpinion(29.99))
-        assertEquals("🎉 Вы достигли финансовой независимости: КФС не менее 30.$propertyAndFireRu", cfsOpinion(30.0))
+        assertEquals("✅ Капитал составляет около 50% от ориентира КФС.$propertyAndFireRu", cfsOpinion(15.0))
+        assertEquals("✅ Капитал составляет около 80% от ориентира КФС.$propertyAndFireRu", cfsOpinion(24.0))
+        assertEquals("✅ Капитал составляет около 100% от ориентира КФС.$propertyAndFireRu", cfsOpinion(29.99))
+        assertEquals("🎉 Достигнут уровень КФС не менее 30. Чистый капитал включает недвижимость. Готовность жить на доход от капитала оценивает вкладка FIRE.", cfsOpinion(30.0))
 
         val independentEn = cfsOpinion(30.0, AppLanguage.EN)
-        assertEquals("🎉 You have achieved financial independence: CFS is at least 30. Net worth includes property; the FIRE tab assesses readiness to live on capital income.", independentEn)
+        assertEquals("🎉 The CFS threshold of 30 has been reached. Net worth includes property. The FIRE tab assesses readiness to live on capital income.", independentEn)
         assertFalse(independentEn.contains("4%"))
     }
 

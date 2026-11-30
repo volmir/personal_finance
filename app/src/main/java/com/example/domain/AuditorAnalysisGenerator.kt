@@ -2,8 +2,9 @@ package com.example.domain
 
 import com.example.data.model.CalculatedMetrics
 import com.example.data.model.FinancialInputData
-import com.example.domain.model.AuditIndicatorStatus
+import com.example.domain.model.FinancialAssessmentComponent
 import com.example.domain.model.FinancialAssessmentId
+import com.example.domain.model.FinancialAssessmentId.*
 import com.example.domain.model.FinancialAssessmentResult
 import com.example.util.Formatters
 import com.example.util.localization.AppLanguage
@@ -15,18 +16,23 @@ import kotlin.math.roundToInt
 typealias AuditIndicatorStatus = com.example.domain.model.AuditIndicatorStatus
 
 data class AuditIndicatorAnalysis(
-    val id: String,
+    val component: FinancialAssessmentComponent,
     val title: String,
-    val status: AuditIndicatorStatus,
-    val text: String
-)
+    val status: AuditIndicatorStatus?,
+    val text: String,
+    val displayValue: String? = null
+) {
+    val id: String get() = component.id.stableId
+}
 
 data class GroupedAuditOpinion(
     val positive: List<AuditIndicatorAnalysis>,
     val neutral: List<AuditIndicatorAnalysis>,
-    val negative: List<AuditIndicatorAnalysis>
+    val negative: List<AuditIndicatorAnalysis>,
+    val unavailable: List<AuditIndicatorAnalysis>
 ) {
-    val totalCount: Int get() = positive.size + neutral.size + negative.size
+    private val assessedCount: Int get() = positive.size + neutral.size + negative.size
+    val totalCount: Int get() = assessedCount + unavailable.size
 
     fun toFormattedShareText(
         inputData: FinancialInputData,
@@ -38,7 +44,7 @@ data class GroupedAuditOpinion(
             appendLine(strings.auditShareHeaderTitle)
             appendLine("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
             appendLine(FinancialAssessmentSummaryGenerator.generate(metrics.scores, inputData, metrics, lang).text)
-            appendLine(String.format(Locale.ROOT, strings.auditShareTotalCountLine, totalCount))
+            appendLine(String.format(Locale.ROOT, strings.auditShareTotalCountLine, assessedCount))
             appendLine()
 
             appendLine(String.format(Locale.ROOT, strings.auditSharePositiveHeader, positive.size))
@@ -88,23 +94,62 @@ object AuditorAnalysisGenerator {
         val currency = inputData.currencySymbol
         val strings = getAppStrings(lang)
 
+        fun indicator(
+            id: FinancialAssessmentId,
+            title: String,
+            status: AuditIndicatorStatus?,
+            text: String,
+            displayValue: String? = null
+        ): AuditIndicatorAnalysis {
+            val component = metrics.scores.components[id]
+            if (component.isAvailable) return AuditIndicatorAnalysis(component, title, status, text, displayValue)
+
+            val reason = when (id) {
+                CASH_FLOW, SAVINGS_RATE ->
+                    if (metrics.annualIncome == 0.0 && metrics.annualExpenses == 0.0) {
+                        strings.auditUnavailableBudget
+                    } else {
+                        strings.auditUnavailableData
+                    }
+                SAFETY_MONTHS, EMERGENCY_FUND, CFS ->
+                    if (metrics.annualExpenses == 0.0) strings.auditUnavailableExpenses else strings.auditUnavailableData
+                FIDELITY -> when {
+                    !metrics.isAgeValid -> strings.auditUnavailableAge
+                    metrics.annualIncome == 0.0 -> strings.auditUnavailableIncome
+                    else -> strings.auditUnavailableData
+                }
+                else -> strings.auditUnavailableData
+            }
+            val value = when (id) {
+                EMERGENCY_FUND -> metrics.emergencyFund
+                FIDELITY -> metrics.fidelityCapital
+                else -> null
+            }
+            val unavailableText = if (value != null && value.isFinite()) {
+                "${Formatters.formatMoney(value, currency, lang)}. $reason"
+            } else {
+                reason
+            }
+            return AuditIndicatorAnalysis(component, title, null, unavailableText)
+        }
+
         // 1. Денежный поток (Cash Flow)
         val cashFlowStatus = FinancialMetricEvaluator.getCashFlowStatus(metrics.cashFlow)
         val cashFlowAnalysis = when {
-            cashFlowStatus == AuditIndicatorStatus.POSITIVE -> AuditIndicatorAnalysis(
-                id = "cash_flow",
+            cashFlowStatus == AuditIndicatorStatus.POSITIVE -> indicator(
+                id = CASH_FLOW,
                 title = strings.auditCashFlowTitle,
                 status = cashFlowStatus,
                 text = String.format(Locale.ROOT, strings.auditCashFlowPositive, Formatters.formatMoney(metrics.cashFlow, currency, lang))
             )
-            metrics.cashFlow == 0.0 -> AuditIndicatorAnalysis(
-                id = "cash_flow",
+            metrics.cashFlow == 0.0 -> indicator(
+                id = CASH_FLOW,
                 title = strings.auditCashFlowTitle,
                 status = cashFlowStatus,
                 text = String.format(Locale.ROOT, strings.auditCashFlowNeutral, currency)
             )
-            else -> AuditIndicatorAnalysis(
-                id = "cash_flow",
+            else -> indicator(
+                id = CASH_FLOW,
                 title = strings.auditCashFlowTitle,
                 status = cashFlowStatus,
                 text = String.format(Locale.ROOT, strings.auditCashFlowNegative, Formatters.formatMoney(metrics.cashFlow, currency, lang))
@@ -114,8 +159,8 @@ object AuditorAnalysisGenerator {
         // 2. Норма сбережений
         val savingsRateStatus = FinancialMetricEvaluator.getSavingsRateStatus(metrics.savingsRate)
         val savingsRateAnalysis = when (savingsRateStatus) {
-            AuditIndicatorStatus.POSITIVE -> AuditIndicatorAnalysis(
-                id = "savings_rate",
+            AuditIndicatorStatus.POSITIVE -> indicator(
+                id = SAVINGS_RATE,
                 title = strings.auditSavingsRateTitle,
                 status = savingsRateStatus,
                 text = strings.auditSavingsRatePositive(
@@ -123,8 +168,8 @@ object AuditorAnalysisGenerator {
                     strings.formatThreshold(FinancialMetricEvaluator.SAVINGS_RATE_POSITIVE_THRESHOLD)
                 )
             )
-            AuditIndicatorStatus.NEUTRAL -> AuditIndicatorAnalysis(
-                id = "savings_rate",
+            AuditIndicatorStatus.NEUTRAL -> indicator(
+                id = SAVINGS_RATE,
                 title = strings.auditSavingsRateTitle,
                 status = savingsRateStatus,
                 text = strings.auditSavingsRateNeutral(
@@ -133,8 +178,8 @@ object AuditorAnalysisGenerator {
                     strings.formatThreshold(FinancialMetricEvaluator.SAVINGS_RATE_POSITIVE_THRESHOLD)
                 )
             )
-            AuditIndicatorStatus.NEGATIVE -> AuditIndicatorAnalysis(
-                id = "savings_rate",
+            AuditIndicatorStatus.NEGATIVE -> indicator(
+                id = SAVINGS_RATE,
                 title = strings.auditSavingsRateTitle,
                 status = savingsRateStatus,
                 text = String.format(Locale.ROOT, strings.auditSavingsRateNegative, Formatters.formatPercent(metrics.savingsRate, lang))
@@ -144,14 +189,14 @@ object AuditorAnalysisGenerator {
         // 3. Подушка безопасности (сумма)
         val safetyMonthsStatus = FinancialMetricEvaluator.getSafetyMonthsStatus(metrics.safetyMonths)
         val emergencyFundAnalysis = when (safetyMonthsStatus) {
-            AuditIndicatorStatus.POSITIVE -> AuditIndicatorAnalysis(
-                id = "emergency_fund",
+            AuditIndicatorStatus.POSITIVE -> indicator(
+                id = EMERGENCY_FUND,
                 title = strings.auditEmergencyFundTitle,
                 status = safetyMonthsStatus,
                 text = String.format(Locale.ROOT, strings.auditEmergencyFundPositive, Formatters.formatMoney(metrics.emergencyFund, currency, lang))
             )
-            AuditIndicatorStatus.NEUTRAL -> AuditIndicatorAnalysis(
-                id = "emergency_fund",
+            AuditIndicatorStatus.NEUTRAL -> indicator(
+                id = EMERGENCY_FUND,
                 title = strings.auditEmergencyFundTitle,
                 status = safetyMonthsStatus,
                 text = strings.auditEmergencyFundNeutral(
@@ -159,8 +204,8 @@ object AuditorAnalysisGenerator {
                     strings.formatThreshold(FinancialMetricEvaluator.SAFETY_MONTHS_POSITIVE_THRESHOLD)
                 )
             )
-            AuditIndicatorStatus.NEGATIVE -> AuditIndicatorAnalysis(
-                id = "emergency_fund",
+            AuditIndicatorStatus.NEGATIVE -> indicator(
+                id = EMERGENCY_FUND,
                 title = strings.auditEmergencyFundTitle,
                 status = safetyMonthsStatus,
                 text = String.format(Locale.ROOT, strings.auditEmergencyFundNegative, Formatters.formatMoney(metrics.emergencyFund, currency, lang))
@@ -170,8 +215,8 @@ object AuditorAnalysisGenerator {
         // 4. Запас месячных расходов
         val safetyMonthsAnalysis = when {
             safetyMonthsStatus == AuditIndicatorStatus.POSITIVE &&
-                metrics.safetyMonths >= FinancialMetricEvaluator.SAFETY_MONTHS_TIER_EXCELLENT -> AuditIndicatorAnalysis(
-                id = "safety_months",
+                metrics.safetyMonths >= FinancialMetricEvaluator.SAFETY_MONTHS_TIER_EXCELLENT -> indicator(
+                id = SAFETY_MONTHS,
                 title = strings.auditSafetyMonthsTitle,
                 status = safetyMonthsStatus,
                 text = strings.auditSafetyMonthsHigh(
@@ -179,8 +224,8 @@ object AuditorAnalysisGenerator {
                     strings.formatThreshold(FinancialMetricEvaluator.SAFETY_MONTHS_TIER_EXCELLENT)
                 )
             )
-            safetyMonthsStatus == AuditIndicatorStatus.POSITIVE -> AuditIndicatorAnalysis(
-                id = "safety_months",
+            safetyMonthsStatus == AuditIndicatorStatus.POSITIVE -> indicator(
+                id = SAFETY_MONTHS,
                 title = strings.auditSafetyMonthsTitle,
                 status = safetyMonthsStatus,
                 text = strings.auditSafetyMonthsTarget(
@@ -188,8 +233,8 @@ object AuditorAnalysisGenerator {
                     strings.formatThreshold(FinancialMetricEvaluator.SAFETY_MONTHS_POSITIVE_THRESHOLD)
                 )
             )
-            safetyMonthsStatus == AuditIndicatorStatus.NEUTRAL -> AuditIndicatorAnalysis(
-                id = "safety_months",
+            safetyMonthsStatus == AuditIndicatorStatus.NEUTRAL -> indicator(
+                id = SAFETY_MONTHS,
                 title = strings.auditSafetyMonthsTitle,
                 status = safetyMonthsStatus,
                 text = strings.auditSafetyMonthsNeutral(
@@ -197,8 +242,8 @@ object AuditorAnalysisGenerator {
                     strings.formatThreshold(FinancialMetricEvaluator.SAFETY_MONTHS_POSITIVE_THRESHOLD)
                 )
             )
-            else -> AuditIndicatorAnalysis(
-                id = "safety_months",
+            else -> indicator(
+                id = SAFETY_MONTHS,
                 title = strings.auditSafetyMonthsTitle,
                 status = safetyMonthsStatus,
                 text = strings.auditSafetyMonthsNegative(
@@ -213,14 +258,14 @@ object AuditorAnalysisGenerator {
         val debtPct = metrics.debtRatio * 100.0
         val debtRatioStatus = FinancialMetricEvaluator.getDebtRatioStatus(metrics.debtRatio)
         val debtRatioAnalysis = when {
-            metrics.debtRatio == 0.0 -> AuditIndicatorAnalysis(
-                id = "debt_ratio",
+            metrics.debtRatio == 0.0 -> indicator(
+                id = DEBT_RATIO,
                 title = strings.auditDebtRatioTitle,
                 status = debtRatioStatus,
                 text = strings.auditDebtRatioZero
             )
-            debtRatioStatus == AuditIndicatorStatus.POSITIVE -> AuditIndicatorAnalysis(
-                id = "debt_ratio",
+            debtRatioStatus == AuditIndicatorStatus.POSITIVE -> indicator(
+                id = DEBT_RATIO,
                 title = strings.auditDebtRatioTitle,
                 status = debtRatioStatus,
                 text = String.format(Locale.ROOT,
@@ -229,8 +274,8 @@ object AuditorAnalysisGenerator {
                     Formatters.formatPercent(debtPct, lang)
                 )
             )
-            debtRatioStatus == AuditIndicatorStatus.NEUTRAL -> AuditIndicatorAnalysis(
-                id = "debt_ratio",
+            debtRatioStatus == AuditIndicatorStatus.NEUTRAL -> indicator(
+                id = DEBT_RATIO,
                 title = strings.auditDebtRatioTitle,
                 status = debtRatioStatus,
                 text = String.format(Locale.ROOT,
@@ -239,8 +284,8 @@ object AuditorAnalysisGenerator {
                     Formatters.formatPercent(debtPct, lang)
                 )
             )
-            metrics.debtRatio <= FinancialMetricEvaluator.DEBT_RATIO_TIER_CRITICAL -> AuditIndicatorAnalysis(
-                id = "debt_ratio",
+            metrics.debtRatio <= FinancialMetricEvaluator.DEBT_RATIO_TIER_CRITICAL -> indicator(
+                id = DEBT_RATIO,
                 title = strings.auditDebtRatioTitle,
                 status = debtRatioStatus,
                 text = String.format(Locale.ROOT,
@@ -249,8 +294,8 @@ object AuditorAnalysisGenerator {
                     Formatters.formatPercent(debtPct, lang)
                 )
             )
-            else -> AuditIndicatorAnalysis(
-                id = "debt_ratio",
+            else -> indicator(
+                id = DEBT_RATIO,
                 title = strings.auditDebtRatioTitle,
                 status = debtRatioStatus,
                 text = String.format(Locale.ROOT,
@@ -263,20 +308,25 @@ object AuditorAnalysisGenerator {
 
         // 6. Чистый капитал
         val netWorthAnalysis = when (FinancialMetricEvaluator.getNetWorthStatus(metrics.netWorth, metrics.totalAssets)) {
-            AuditIndicatorStatus.POSITIVE -> AuditIndicatorAnalysis(
-                id = "net_worth",
+            AuditIndicatorStatus.POSITIVE -> indicator(
+                id = NET_WORTH,
                 title = strings.auditNetWorthTitle,
                 status = AuditIndicatorStatus.POSITIVE,
                 text = String.format(Locale.ROOT, strings.auditNetWorthStrong, Formatters.formatMoney(metrics.netWorth, currency, lang))
             )
-            AuditIndicatorStatus.NEUTRAL -> AuditIndicatorAnalysis(
-                id = "net_worth",
+            AuditIndicatorStatus.NEUTRAL -> indicator(
+                id = NET_WORTH,
                 title = strings.auditNetWorthTitle,
                 status = AuditIndicatorStatus.NEUTRAL,
-                text = String.format(Locale.ROOT, strings.auditNetWorthBalanced, Formatters.formatMoney(metrics.netWorth, currency, lang))
+                text = String.format(
+                    Locale.ROOT,
+                    if (metrics.totalAssets == 0.0 && metrics.netWorth == 0.0) strings.auditNetWorthNoAssets
+                    else strings.auditNetWorthBalanced,
+                    Formatters.formatMoney(metrics.netWorth, currency, lang)
+                )
             )
-            AuditIndicatorStatus.NEGATIVE -> AuditIndicatorAnalysis(
-                id = "net_worth",
+            AuditIndicatorStatus.NEGATIVE -> indicator(
+                id = NET_WORTH,
                 title = strings.auditNetWorthTitle,
                 status = AuditIndicatorStatus.NEGATIVE,
                 text = String.format(Locale.ROOT, strings.auditNetWorthNegative, Formatters.formatMoney(metrics.netWorth, currency, lang))
@@ -284,7 +334,7 @@ object AuditorAnalysisGenerator {
         }
 
         // 7. Бенчмарк Fidelity
-        val fidelityAnalysis = if (metrics.isFidelityAvailable) {
+        val fidelityAnalysis = if (metrics.scores.components[FIDELITY].isAvailable) {
             val fidelityPercent = FinancialMetricEvaluator.calculateFidelityPercent(metrics.fidelityCapital, metrics.fidelityTarget)
             val fidelityStatus = FinancialMetricEvaluator.getFidelityStatus(metrics.fidelityCapital, metrics.fidelityTarget)
             val formattedPercent = Formatters.formatPercent(fidelityPercent, lang)
@@ -292,29 +342,29 @@ object AuditorAnalysisGenerator {
             val formattedFidelityCapital = Formatters.formatMoney(metrics.fidelityCapital, currency, lang)
             val formattedCapitalOfTarget = strings.fidelityProgressRatioFormat(formattedFidelityCapital, formattedTarget)
             when (fidelityStatus) {
-                AuditIndicatorStatus.POSITIVE -> AuditIndicatorAnalysis(
-                    id = "fidelity",
+                AuditIndicatorStatus.POSITIVE -> indicator(
+                    id = FIDELITY,
                     title = strings.auditFidelityTitle,
                     status = AuditIndicatorStatus.POSITIVE,
                     text = String.format(Locale.ROOT, strings.auditFidelityPositive, formattedPercent, formattedCapitalOfTarget)
                 )
-                AuditIndicatorStatus.NEUTRAL -> AuditIndicatorAnalysis(
-                    id = "fidelity",
+                AuditIndicatorStatus.NEUTRAL -> indicator(
+                    id = FIDELITY,
                     title = strings.auditFidelityTitle,
                     status = AuditIndicatorStatus.NEUTRAL,
                     text = String.format(Locale.ROOT, strings.auditFidelityNeutral, formattedPercent, formattedCapitalOfTarget)
                 )
                 AuditIndicatorStatus.NEGATIVE -> {
                     if (metrics.fidelityCapital < 0.0) {
-                        AuditIndicatorAnalysis(
-                            id = "fidelity",
+                        indicator(
+                            id = FIDELITY,
                             title = strings.auditFidelityTitle,
                             status = AuditIndicatorStatus.NEGATIVE,
                             text = String.format(Locale.ROOT, strings.auditFidelityNegativeInsolvent, formattedFidelityCapital, formattedCapitalOfTarget)
                         )
                     } else {
-                        AuditIndicatorAnalysis(
-                            id = "fidelity",
+                        indicator(
+                            id = FIDELITY,
                             title = strings.auditFidelityTitle,
                             status = AuditIndicatorStatus.NEGATIVE,
                             text = String.format(Locale.ROOT, strings.auditFidelityNegativeLagging, formattedPercent, formattedCapitalOfTarget)
@@ -322,37 +372,39 @@ object AuditorAnalysisGenerator {
                     }
                 }
             }
-        } else null
+        } else indicator(FIDELITY, strings.auditFidelityTitle, null, "")
 
         // 8. Коэффициент финансовой свободы (КФС)
         val cfs = metrics.financialFreedomRatio
-        val (cfsStatus, rawCfsText) = when {
+        val cfsStatus = FinancialMetricEvaluator.getCfsStatus(cfs)
+        val rawCfsText = when {
             cfs >= FinancialMetricEvaluator.CFS_THRESHOLD_INDEPENDENCE ->
-                AuditIndicatorStatus.POSITIVE to strings.auditCfsFinanciallyIndependent
+                strings.auditCfsFinanciallyIndependent(strings.formatThreshold(FinancialMetricEvaluator.CFS_THRESHOLD_INDEPENDENCE))
             cfs >= FinancialMetricEvaluator.CFS_THRESHOLD_STABILITY &&
                     cfs < FinancialMetricEvaluator.CFS_THRESHOLD_INDEPENDENCE ->
-                AuditIndicatorStatus.POSITIVE to strings.auditCfsCloseToIndependence(
+                strings.auditCfsCloseToIndependence(
                     (cfs / FinancialMetricEvaluator.CFS_THRESHOLD_INDEPENDENCE * 100.0).roundToInt()
                 )
             else ->
-                FinancialMetricEvaluator.getCfsStatus(cfs) to FinancialMetricEvaluator.getCfsStageDescription(cfs, lang)
+                FinancialMetricEvaluator.getCfsStageDescription(cfs, lang)
         }
         val cfsIcon = when (cfsStatus) {
             AuditIndicatorStatus.POSITIVE -> if (cfs >= FinancialMetricEvaluator.CFS_THRESHOLD_INDEPENDENCE) "🎉" else "✅"
             AuditIndicatorStatus.NEUTRAL -> "ℹ️"
             AuditIndicatorStatus.NEGATIVE -> if (cfs < 0.0) "🚨" else "⚠️"
         }
-        val cfsAnalysis = AuditIndicatorAnalysis(
-            id = "cfs",
+        val cfsAnalysis = indicator(
+            id = CFS,
             title = strings.auditCfsTitle,
             status = cfsStatus,
-            text = "$cfsIcon $rawCfsText"
+            text = "$cfsIcon $rawCfsText",
+            displayValue = Formatters.formatRatio(cfs, lang)
         )
 
         // 9. Реальная доходность капитала
-        val realReturnAnalysis = when {
-            metrics.realReturnPercent > 0.0 -> AuditIndicatorAnalysis(
-                id = "real_return",
+        val realReturnAnalysis = when (FinancialMetricEvaluator.getRealReturnStatus(metrics.realReturnPercent)) {
+            AuditIndicatorStatus.POSITIVE -> indicator(
+                id = REAL_RETURN,
                 title = strings.auditRealReturnTitle,
                 status = AuditIndicatorStatus.POSITIVE,
                 text = String.format(Locale.ROOT,
@@ -362,14 +414,14 @@ object AuditorAnalysisGenerator {
                     Formatters.formatPercent(inputData.inflationPercent, lang)
                 )
             )
-            metrics.realReturnPercent == 0.0 -> AuditIndicatorAnalysis(
-                id = "real_return",
+            AuditIndicatorStatus.NEUTRAL -> indicator(
+                id = REAL_RETURN,
                 title = strings.auditRealReturnTitle,
                 status = AuditIndicatorStatus.NEUTRAL,
-                text = strings.auditRealReturnNeutral
+                text = String.format(Locale.ROOT, strings.auditRealReturnNeutral, Formatters.formatPercent(metrics.realReturnPercent, lang))
             )
-            else -> AuditIndicatorAnalysis(
-                id = "real_return",
+            AuditIndicatorStatus.NEGATIVE -> indicator(
+                id = REAL_RETURN,
                 title = strings.auditRealReturnTitle,
                 status = AuditIndicatorStatus.NEGATIVE,
                 text = String.format(Locale.ROOT,
@@ -381,7 +433,7 @@ object AuditorAnalysisGenerator {
             )
         }
 
-        val allIndicators = listOfNotNull(
+        val allIndicators = listOf(
             cashFlowAnalysis,
             savingsRateAnalysis,
             emergencyFundAnalysis,
@@ -396,7 +448,8 @@ object AuditorAnalysisGenerator {
         return GroupedAuditOpinion(
             positive = allIndicators.filter { it.status == AuditIndicatorStatus.POSITIVE },
             neutral = allIndicators.filter { it.status == AuditIndicatorStatus.NEUTRAL },
-            negative = allIndicators.filter { it.status == AuditIndicatorStatus.NEGATIVE }
+            negative = allIndicators.filter { it.status == AuditIndicatorStatus.NEGATIVE },
+            unavailable = allIndicators.filter { !it.component.isAvailable }
         )
     }
 

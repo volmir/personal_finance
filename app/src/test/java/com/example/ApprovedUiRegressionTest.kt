@@ -23,18 +23,18 @@ import org.robolectric.RobolectricTestRunner
 class ApprovedUiRegressionTest {
 
     @Test
-    fun `score breakdown uses compact headings and savings titles without a colon in all languages`() {
+    fun `assessment uses its localized heading and preserves savings titles without a colon`() {
         val titles = mapOf(
-            AppLanguage.RU to "Детализация баллов",
-            AppLanguage.EN to "Score Breakdown",
-            AppLanguage.DE to "Punkteübersicht",
-            AppLanguage.FR to "Détail des scores",
-            AppLanguage.IT to "Dettaglio punteggi",
-            AppLanguage.ES to "Desglose de puntos"
+            AppLanguage.RU to "Комплексная финансовая оценка",
+            AppLanguage.EN to "Overall Financial Assessment",
+            AppLanguage.DE to "Finanzielle Gesamtbewertung",
+            AppLanguage.FR to "Évaluation financière globale",
+            AppLanguage.IT to "Valutazione finanziaria complessiva",
+            AppLanguage.ES to "Evaluación financiera global"
         )
         for (lang in AppLanguage.values()) {
             val strings = getAppStrings(lang)
-            assertEquals("$lang breakdown title", titles.getValue(lang), strings.scoresBreakdownTitle)
+            assertEquals("$lang assessment title", titles.getValue(lang), strings.scoresHeaderTitle)
             assertFalse("$lang metric savings title", strings.metricSavingsRateTitle.contains(":"))
         }
         assertEquals("Норма сбережений", StringsRu.metricSavingsRateTitle)
@@ -53,7 +53,7 @@ class ApprovedUiRegressionTest {
     fun `approved Russian navigation and section labels are unchanged`() {
         assertEquals("Посмотреть показатели", StringsRu.calculateButtonText)
         assertEquals("Анализ", StringsRu.tabScoresShort)
-        assertEquals("Финансовая оценка", StringsRu.scoresHeaderTitle)
+        assertEquals("Комплексная финансовая оценка", StringsRu.scoresHeaderTitle)
         assertEquals("Капитал и риски", StringsRu.categoryCapitalRisks)
         assertEquals("FIRE", StringsRu.tabFireShort)
         assertEquals("Бенчмарки", StringsRu.categoryBenchmarks)

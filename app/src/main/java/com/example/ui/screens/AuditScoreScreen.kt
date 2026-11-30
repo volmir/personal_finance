@@ -2,9 +2,7 @@ package com.example.ui.screens
 
 import android.content.Intent
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,13 +13,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material.icons.outlined.Analytics
 import androidx.compose.material3.Card
@@ -29,16 +24,12 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
@@ -46,11 +37,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.data.model.CalculatedMetrics
 import com.example.data.model.FinancialInputData
+import com.example.domain.AuditIndicatorAnalysis
 import com.example.domain.AuditorAnalysisGenerator
 import com.example.domain.FinancialAssessmentSummaryGenerator
-import com.example.domain.FinancialMetricEvaluator
 import com.example.domain.model.AuditIndicatorStatus
-import com.example.domain.model.FinancialAssessmentId
 import com.example.ui.components.CollapsibleInfoCard
 import com.example.ui.components.ScoreGauge
 import com.example.ui.components.SecondaryActionButton
@@ -59,12 +49,9 @@ import com.example.ui.theme.AlertRed
 import com.example.ui.theme.ScoreColorEvaluator
 import com.example.ui.theme.StatusColors
 import com.example.ui.theme.SuccessGreen
-import com.example.ui.theme.SuccessGreenBg
-import com.example.ui.theme.WarningYellow
 import com.example.ui.theme.WarningYellowBg
 import com.example.util.Formatters
 import com.example.util.localization.LocalAppLanguage
-import java.util.Locale
 import com.example.util.localization.LocalAppStrings
 
 @Composable
@@ -79,6 +66,7 @@ fun AuditScoreScreen(
     val scores = metrics.scores
     val totalScore = scores.totalScore
     val summary = FinancialAssessmentSummaryGenerator.generate(scores, inputData, metrics, lang)
+    val showCoverage = totalScore != null && scores.isIncomplete
 
     LazyColumn(
         modifier = modifier
@@ -109,21 +97,14 @@ fun AuditScoreScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
-                            Text(
-                                text = strings.scoresHeaderTitle,
-                                style = MaterialTheme.typography.titleLarge.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                            )
-                            Text(
-                                text = strings.scoresHeaderSubtitle,
-                                style = MaterialTheme.typography.bodySmall.copy(
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            )
-                        }
+                        Text(
+                            text = strings.scoresHeaderTitle,
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            ),
+                            modifier = Modifier.weight(1f)
+                        )
 
                         IconButton(
                             onClick = {
@@ -177,70 +158,19 @@ fun AuditScoreScreen(
                     )
 
                     Text(
-                        text = summary.text,
+                        text = summary.copy(notes = summary.notes - strings.assessmentSummaryNoteIncomplete).text,
                         style = MaterialTheme.typography.bodySmall.copy(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         ),
                         modifier = Modifier.padding(horizontal = 8.dp)
                     )
-                }
-            }
-        }
-
-        // Section Breakdown Items
-        item {
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("scores_breakdown_card")
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = strings.scoresBreakdownTitle,
-                        style = MaterialTheme.typography.titleSmall.copy(
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        ),
-                        maxLines = 1,
-                        modifier = Modifier.testTag("scores_breakdown_title")
-                    )
-
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        ScoreItemContent(
-                            title = strings.metricSavingsRateTitle,
-                            score = scores.components.scoreOf(FinancialAssessmentId.SAVINGS_RATE),
-                            currentValue = Formatters.formatPercent(metrics.savingsRate, lang),
-                            valuePrefix = strings.scoreValuePrefix,
-                            tag = "score_savings_rate"
-                        )
-                        ScoreItemContent(
-                            title = strings.metricSafetyMonthsTitle,
-                            score = scores.components.scoreOf(FinancialAssessmentId.SAFETY_MONTHS),
-                            currentValue = String.format(Locale.ROOT, strings.safetyMonthsValueFormat, Formatters.formatRatio(metrics.safetyMonths, lang)),
-                            valuePrefix = strings.scoreValuePrefix,
-                            tag = "score_safety_months"
-                        )
-                        ScoreItemContent(
-                            title = strings.metricDebtRatioTitle,
-                            score = scores.components.scoreOf(FinancialAssessmentId.DEBT_RATIO),
-                            currentValue = Formatters.formatRatio(metrics.debtRatio, lang),
-                            valuePrefix = strings.scoreValuePrefix,
-                            tag = "score_debt_ratio"
-                        )
-                        ScoreItemContent(
-                            title = strings.metricCfsTitle,
-                            score = scores.components.scoreOf(FinancialAssessmentId.CFS),
-                            currentValue = Formatters.formatRatio(metrics.financialFreedomRatio, lang),
-                            valuePrefix = strings.scoreValuePrefix,
-                            tag = "score_cfs"
+                    if (showCoverage) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = strings.auditAssessmentCoverage(scores.coveragePercent),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.testTag("audit_assessment_coverage")
                         )
                     }
                 }
@@ -393,7 +323,7 @@ fun AuditScoreScreen(
                     } else {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             opinion.positive.forEach { item ->
-                                AuditOpinionIndicatorItem(text = item.text, status = item.status, id = item.id)
+                                AuditOpinionIndicatorItem(item)
                             }
                         }
                     }
@@ -426,7 +356,7 @@ fun AuditScoreScreen(
                     } else {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             opinion.neutral.forEach { item ->
-                                AuditOpinionIndicatorItem(text = item.text, status = item.status, id = item.id)
+                                AuditOpinionIndicatorItem(item)
                             }
                         }
                     }
@@ -461,8 +391,21 @@ fun AuditScoreScreen(
                     } else {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             opinion.negative.forEach { item ->
-                                AuditOpinionIndicatorItem(text = item.text, status = item.status, id = item.id)
+                                AuditOpinionIndicatorItem(item)
                             }
+                        }
+                    }
+
+                    if (opinion.unavailable.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(14.dp))
+                        Text(
+                            text = strings.auditUnavailableSection(opinion.unavailable.size),
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            opinion.unavailable.forEach { item -> AuditOpinionIndicatorItem(item) }
                         }
                     }
 
@@ -506,117 +449,38 @@ fun AuditScoreScreen(
     }
 }
 
-@Composable
-private fun ScoreItemContent(
-    title: String,
-    score: Int?,
-    currentValue: String,
-    valuePrefix: String,
-    tag: String
-) {
-    val strings = LocalAppStrings.current
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag(tag)
-    ) {
-        val scoreStatus = score?.let(FinancialMetricEvaluator::getComponentScoreStatus)
-        val scoreColor = if (scoreStatus != null) {
-            StatusColors.getColor(scoreStatus).copy(alpha = 0.15f)
-        } else {
-            MaterialTheme.colorScheme.surface
-        }
-        val scoreTextColor = if (scoreStatus != null) {
-            StatusColors.getTextColor(scoreStatus)
-        } else {
-            MaterialTheme.colorScheme.onSurfaceVariant
-        }
-
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleSmall.copy(
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                )
-                Text(
-                    text = "$valuePrefix $currentValue",
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        color = scoreTextColor,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                )
-            }
-
-            Surface(
-                shape = CircleShape,
-                color = scoreColor
-            ) {
-                Text(
-                    text = score?.let(strings.scoreOutOfTen) ?: strings.scoreUnavailable,
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontWeight = FontWeight.Bold,
-                        color = scoreTextColor
-                    ),
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                )
-            }
-        }
-
-        if (score != null) {
-            Spacer(modifier = Modifier.height(8.dp))
-
-            LinearProgressIndicator(
-                progress = { (score / 10f).coerceIn(0f, 1f) },
-                color = scoreTextColor,
-                trackColor = MaterialTheme.colorScheme.surface,
-                strokeCap = StrokeCap.Round,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(6.dp)
-                    .testTag("${tag}_progress")
-            )
-        }
-    }
-}
-
 private val KNOWN_AUDIT_ICONS = listOf("✅", "ℹ️", "ℹ", "⚠️", "⚠", "🚨", "🎉", "📈", "⭐️", "📊", "💡", "📋")
 
-private fun hasLeadingAuditIcon(text: String): Boolean {
-    val trimmed = text.trimStart()
-    return KNOWN_AUDIT_ICONS.any { trimmed.startsWith(it) }
-}
-
 @Composable
-internal fun AuditOpinionIndicatorItem(
-    text: String,
-    status: AuditIndicatorStatus,
-    id: String = ""
-) {
-    val (bgColor, borderColor) = when (status) {
+internal fun AuditOpinionIndicatorItem(item: AuditIndicatorAnalysis) {
+    val strings = LocalAppStrings.current
+    val (bgColor, borderColor) = when (item.status) {
         AuditIndicatorStatus.POSITIVE -> SuccessGreen.copy(alpha = 0.08f) to SuccessGreen.copy(alpha = 0.22f)
         AuditIndicatorStatus.NEUTRAL -> WarningYellowBg to AccentGold.copy(alpha = 0.28f)
         AuditIndicatorStatus.NEGATIVE -> AlertRed.copy(alpha = 0.08f) to AlertRed.copy(alpha = 0.25f)
+        null -> MaterialTheme.colorScheme.surface to MaterialTheme.colorScheme.outlineVariant
     }
 
-    val displayText = if (hasLeadingAuditIcon(text)) {
-        text
-    } else {
-        val icon = when (status) {
-            AuditIndicatorStatus.POSITIVE -> "✅"
-            AuditIndicatorStatus.NEUTRAL -> "ℹ️"
-            AuditIndicatorStatus.NEGATIVE -> "⚠️"
-        }
-        "$icon $text"
+    val text = item.text.trimStart()
+    val leadingIcon = KNOWN_AUDIT_ICONS.firstOrNull { text.startsWith(it) }
+    val icon = leadingIcon ?: when (item.status) {
+        AuditIndicatorStatus.POSITIVE -> "✅"
+        AuditIndicatorStatus.NEUTRAL -> "ℹ️"
+        AuditIndicatorStatus.NEGATIVE -> "⚠️"
+        null -> ""
     }
+    val body = if (leadingIcon != null) text.removePrefix(leadingIcon).trimStart() else text
+    val afterTitle = body.removePrefix(item.title).trimStart()
+    val description = if (afterTitle.startsWith("(") || afterTitle.startsWith(":")) {
+        afterTitle.removePrefix(":").trimStart()
+    } else {
+        body.replaceFirst("(${item.title}: ", "(")
+            .replaceFirst("(${item.title} : ", "(")
+            .replaceFirst(" (${item.title})", "")
+    }
+    val score = item.component.score
+    val scoreColor = if (score != null) StatusColors.getComponentScoreTextColor(score)
+        else MaterialTheme.colorScheme.onSurfaceVariant
 
     Surface(
         shape = RoundedCornerShape(10.dp),
@@ -624,15 +488,39 @@ internal fun AuditOpinionIndicatorItem(
         border = BorderStroke(1.dp, borderColor),
         modifier = Modifier
             .fillMaxWidth()
-            .testTag(if (id.isNotEmpty()) "audit_indicator_$id" else "audit_indicator")
+            .testTag("audit_indicator_${item.id}")
             .semantics(mergeDescendants = true) {}
     ) {
-        Text(
-            text = displayText,
-            style = MaterialTheme.typography.bodySmall.copy(
+        Column(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = if (icon.isEmpty()) item.title else "$icon ${item.title}",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f).alignByBaseline().testTag("audit_item_title")
+                )
+                Text(
+                    text = score?.let { strings.scoreSlashOutOfTen(it.toString()) } ?: strings.auditNoScore,
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                    color = scoreColor,
+                    modifier = Modifier.alignByBaseline().testTag("audit_item_score")
+                )
+            }
+            Text(
+                text = item.displayValue?.let { "$it · $description" } ?: description,
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurface
-            ),
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
-        )
+            )
+            if (item.component.isForecastOnly) {
+                Text(
+                    text = strings.auditForecastOnly,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
     }
 }

@@ -138,12 +138,17 @@ class FinancialConsistencyIntegrationTest {
             val metrics = FinanceCalculator.calculate(input, today = today)
             profile.fireStatus?.let { assertEquals(profile.name, it, metrics.fireStatus) }
             val expected = expectedStatuses(metrics)
+            val unavailableIds = metrics.scores.components.components.filterNot { it.isAvailable }
+                .map { it.id.stableId }.toSet()
             for (lang in AppLanguage.values()) {
                 val strings = getAppStrings(lang)
                 val opinion = AuditorAnalysisGenerator.generate(input, metrics, lang)
                 val items = opinion.positive + opinion.neutral + opinion.negative
-                assertEquals(profile.name, expected.filterValues { it != null }.keys, items.map { it.id }.toSet())
+                assertEquals(profile.name, expected.keys - unavailableIds, items.map { it.id }.toSet())
+                assertEquals(profile.name, unavailableIds, opinion.unavailable.map { it.id }.toSet())
+                assertEquals(profile.name, expected.size, opinion.totalCount)
                 val share = opinion.toFormattedShareText(input, metrics, lang)
+                assertTrue(opinion.unavailable.none { item -> share.lineSequence().any { it == item.text } })
                 val headers = listOf(
                     AuditIndicatorStatus.POSITIVE to String.format(Locale.ROOT, strings.auditSharePositiveHeader, opinion.positive.size),
                     AuditIndicatorStatus.NEUTRAL to String.format(Locale.ROOT, strings.auditShareNeutralHeader, opinion.neutral.size),

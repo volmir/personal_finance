@@ -206,15 +206,25 @@ StatusTextContrastTest полностью KEEP; RU light/dark цветовые �
 
 | Кандидат | Зависимость и обязательная замена |
 |---|---|
-| ApprovedUiRegressionTest.`score breakdown uses compact headings and savings titles without a colon in all languages` | FA-07/FA-10: сейчас scoresBreakdownTitle реально используется AuditScoreScreen. Убирать лишь obsolete heading map после удаления блока; metricSavingsRateTitle без двоеточия и RU savingsRateTitle с двоеточием сохранить. Остальные 4 метода класса KEEP: порядок enum, approved names/action и app_name Android resources шести локалей. Чистые строки/enum можно вынести в JVM, resource-проверку оставить минимальной Robolectric; это не повод удалить утверждённые названия. |
-| AuditScoreScreenRobolectricTest.`breakdown keeps four compact rows and full heading at 320dp in all languages and themes` | FA-07: четыре строки/progress сейчас активны. До замены оставить assertions на RU/360/1.0/light (SIMPLIFY конфигураций по budget); затем заменить на отсутствие старого блока + gauge/share/9 IDs/N/A/new scores. Не сохранять старый layout как требование к новому UI. |
 | FinanceCalculatorTest.`total score weights CFS and caps low CFS`, `total score combinatorial status matches formatted string with specific rounding edges`, `green total score is allowed with neutral cfs score six`; CapitalAndAuditConsistencyTest.`calculated total remains green with neutral CFS at both ends of the neutral interval`; total/cap части FinancialMetricEvaluatorTest.testSavingsRateThresholdsAndScores и zero-expenses теста | FA-06/FA-10: старый агрегатор/cap пока production. После переключения заменить только методические ожидания, сохранить независимые регрессии округления 6.95→7.0, 3.45→3.5, float edge, raw status thresholds и формулы CFS. Не чистить комбинации как «слишком много»: это дешёвая логическая проверка. |
 | MetricsScreenRobolectricTest.`MetricsScreen does not display score out of ten badges on metric cards`; FinancialConsistencyIntegrationTest profile/audit/share/export и AuditorAnalysisTest/LocalizationReleaseTextTest ожидания старых экспортов | FA-08/FA-09: будущие N/A/forecast/new assessment и разделение трёх экспортов ещё отсутствуют. Сохранить raw values, locale/currency/plural/disclaimer/assumptions и ACTION_SEND; обновлять только реально изменённую семантику. |
 | CapitalAndAuditConsistencyTest.`FIRE start capital equals nonnegative shared Fidelity capital for 1000 seeded inputs`; FinanceCalculatorTest.testFireCapitalInvestableAssetsAndUnsecuredDebts | FIRE-M03/M04: заменить FIRE zero floor/Fidelity equality на signed B0/U и переходы знака по новой спецификации, отдельно сохранить Fidelity/property/debt границы. До реализации НЕ удалять 1000 seeded inputs и не менять ожидания. |
 | ProjectionEngineTest.testNoFinancialAssetsKeepTaxZeroEvenWithoutLiquidAssets, testLiquidAssetsWithoutFinancialAssetsKeepZeroCapitalGainsTax; FinanceCalculatorTest.testZeroFinancialAssetsCalculation; F=0 часть CapitalGainsTaxTest.testCapitalGainsTaxCalculationsAndImpact; tax UI integration/assumptions P6 | FIRE-M02/M08: пока F=0 реально выключает налог. После смены формулы V/W сохранить tax=0, r<=0, W=0, cap, invalid/horizon, temporary/deferred и связность engine→metrics→UI/export, заменить именно зависимость от текущего F/L. |
 | ProjectionEngineTest.testRandomProfilesAgainstBruteForce, testDeficitBudgetMatchesBruteForce, testTrajectoryForDeficitAndBaseProfiles; ScenarioSimulationTest.testStressTestScenariosAccumulation, testJobLossUsesRaisedIncomeAcrossLiquidFinancialAndUncoveredDebtBoundaries; MainViewModelRobolectricTest.`job loss uses raised income while inheritance sale and large expense keep base income` | FIRE-M03–M07: поиск первого допустимого узла, signed trajectory и временный минус income вместо lump sum. Сохранить независимый oracle, stress monotonicity, все 14 сценариев/комбинации, base isolation и границы. Дороговизна/число итераций не доказательство дубликата; старые numeric expectations менять лишь с объяснением причины/разницы. |
-| UnifiedStatusColorsRobolectricTest.`negative component progress bar in audit tab and checked scenario switch match unified red` | FA-07/FA-10: только old component bar станет obsolete. Gauge arc, checked negative Switch track, parameter text и обе темы остаются; нельзя удалять весь смешанный метод. Остальные cross-tab negative/neutral матрицы KEEP до доказанного переноса каждого уникального цвета. |
 | FireRetirementScreenRobolectricTest hero/time размещение, отсутствие fire_hero_simulation_badge; FinanceAppRobolectricTest active scenario; sticky summary guards | FIRE-UI-01 после M09: текущее отсутствие старого бейджа/duplicate hero — KEEP уже сейчас. Не предполагать, что будущая горизонтальная строка срока реализована. Добавить RU/360/1.0/light bounds к внутреннему контейнеру; сохранить статусы/message layout, sticky и subtabs. Упрощение конфигураций независимо и допустимо раньше. |
+
+## FA-07: карточки финансового аудита
+
+- Четыре строки отдельной детализации, их заголовок и шкалы удалены с экрана.
+  На RU/360 dp проверяются новый заголовок, сохранение общего индикатора и
+  действия «Поделиться», отсутствие прежних тегов и шкал, порядок девяти
+  карточек, баллы из доменной оценки, секция недоступности и границы текста.
+- Проверки заголовка на шести языках используют новые строки. Проверки
+  названия нормы сбережений, навигации и Android-ресурсов сохранены.
+- Проверки цвета удалённых шкал перенесены на числовой балл в карточке.
+  Сохранены проверки дуги общего индикатора, переключателя сценария, цвета
+  его параметра и шкалы Fidelity. Проверки диапазона удалённых полос больше
+  не применимы, совпадение каждого показанного балла проверяется по доменной модели.
 
 ## Инструменты, fixtures и стоимость пропуска
 

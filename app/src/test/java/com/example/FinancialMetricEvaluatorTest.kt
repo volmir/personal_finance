@@ -103,17 +103,19 @@ class FinancialMetricEvaluatorTest {
                 assertEquals(expectedStage, FinanceCalculator.getCfsStageDescription(metrics.financialFreedomRatio, lang))
 
                 val opinion = AuditorAnalysisGenerator.generate(input, metrics, lang)
-                val items = opinion.positive + opinion.neutral + opinion.negative
-                val cfsItem = items.first { it.id == "cfs" }
                 assertEquals(
                     if (case.expectedCfs == 30.0) AuditIndicatorStatus.POSITIVE else AuditIndicatorStatus.NEGATIVE,
-                    cfsItem.status
+                    FinancialMetricEvaluator.getCfsStatus(metrics.financialFreedomRatio)
                 )
-                assertTrue(cfsItem.text.isNotBlank())
                 assertEquals(
                     if (case.expectedSafety > 0.0) AuditIndicatorStatus.POSITIVE else AuditIndicatorStatus.NEGATIVE,
-                    items.first { it.id == "safety_months" }.status
+                    FinancialMetricEvaluator.getSafetyMonthsStatus(metrics.safetyMonths)
                 )
+                for (id in listOf("cfs", "safety_months")) {
+                    val item = opinion.unavailable.single { it.id == id }
+                    assertNull(item.status)
+                    assertEquals(strings.auditUnavailableExpenses, item.text)
+                }
             }
         }
     }

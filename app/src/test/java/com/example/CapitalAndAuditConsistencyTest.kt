@@ -93,7 +93,9 @@ class CapitalAndAuditConsistencyTest {
                 "fidelity" to if (metrics.isFidelityAvailable) FinancialMetricEvaluator.getFidelityStatus(metrics.fidelityCapital, metrics.fidelityTarget) else null,
                 "cfs" to FinancialMetricEvaluator.getCfsStatus(metrics.financialFreedomRatio),
                 "real_return" to FinancialMetricEvaluator.getRealReturnStatus(metrics.realReturnPercent)
-            ).filterValues { it != null }
+            )
+            val unavailableIds = metrics.scores.components.components.filterNot { it.isAvailable }
+                .map { it.id.stableId }.toSet()
             for (lang in AppLanguage.values()) {
                 val opinion = AuditorAnalysisGenerator.generate(input, metrics, lang)
                 val groups = listOf(
@@ -101,7 +103,9 @@ class CapitalAndAuditConsistencyTest {
                     Triple(AuditIndicatorStatus.NEUTRAL, opinion.neutral, listOf("ℹ️")),
                     Triple(AuditIndicatorStatus.NEGATIVE, opinion.negative, listOf("⚠️", "🚨"))
                 )
-                assertEquals(statuses.keys, (opinion.positive + opinion.neutral + opinion.negative).map { it.id }.toSet())
+                assertEquals(statuses.keys - unavailableIds, groups.flatMap { it.second }.map { it.id }.toSet())
+                assertEquals(unavailableIds, opinion.unavailable.map { it.id }.toSet())
+                assertEquals(statuses.size, opinion.totalCount)
                 for ((status, items, icons) in groups) {
                     for (item in items) {
                         val label = "profile=$index language=$lang id=${item.id}: ${item.text}"

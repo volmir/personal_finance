@@ -294,10 +294,19 @@ class FinanceAppRobolectricTest {
         composeRule.onNode(hasAnyAncestor(hasTestTag("score_gauge")) and hasText(score), useUnmergedTree = true)
             .assertIsDisplayed()
 
+        val changedComponent = base.scores.components.components.first {
+            it.score != simulated.scores.components.scoreOf(it.id)
+        }
+        val indicator = "audit_indicator_${changedComponent.id.stableId}"
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasTestTag(indicator))
+        val componentScore = changedComponent.score?.let { strings.scoreSlashOutOfTen(it.toString()) }
+            ?: strings.auditNoScore
+        composeRule.onNode(hasAnyAncestor(hasTestTag(indicator)) and hasText(componentScore), useUnmergedTree = true)
+            .assertExists()
     }
 
     @Test
-    fun `unavailable base total uses a neutral accessible badge and no gauge or unavailable progress`() {
+    fun `unavailable base total uses a neutral accessible badge without gauge or numeric coverage`() {
         val viewModel = createViewModel()
         viewModel.updateInputData {
             it.copy(
@@ -328,16 +337,19 @@ class FinanceAppRobolectricTest {
         composeRule.onNodeWithText(strings.scoresTotalResult(Formatters.formatScore(0.0, viewModel.appLanguage.value)))
             .assertDoesNotExist()
 
+        composeRule.onNodeWithTag("audit_assessment_coverage").assertDoesNotExist()
         val list = composeRule.onNode(hasScrollAction())
-        list.performScrollToNode(hasTestTag("score_cfs"))
-        for (tag in listOf("score_savings_rate", "score_safety_months", "score_cfs")) {
+        list.performScrollToNode(hasTestTag("auditor_opinion_card"))
+        for (id in listOf("cash_flow", "savings_rate", "emergency_fund", "safety_months", "fidelity", "cfs")) {
             composeRule.onNode(
-                hasAnyAncestor(hasTestTag(tag)) and hasText(strings.scoreUnavailable),
+                hasAnyAncestor(hasTestTag("audit_indicator_$id")) and hasText(strings.auditNoScore),
                 useUnmergedTree = true
             ).assertExists()
-            composeRule.onNodeWithTag("${tag}_progress").assertDoesNotExist()
         }
-        composeRule.onNodeWithTag("score_debt_ratio_progress").assertExists()
+        composeRule.onNode(
+            hasAnyAncestor(hasTestTag("audit_indicator_debt_ratio")) and hasText(strings.scoreSlashOutOfTen("10")),
+            useUnmergedTree = true
+        ).assertExists()
     }
 
     @Test

@@ -271,13 +271,12 @@ class UnifiedStatusColorsRobolectricTest {
             composeRule.onNodeWithTag("tab_metrics_list").performScrollToNode(hasTestTag(fidelityCardTag))
             assertEquals(expectedRed, childTextColor(fidelityCardTag, Formatters.formatPercent(negativeMetrics.fidelityPercent, AppLanguage.RU)))
 
-            // 3. Вкладка «Итоги и Баллы» (текст + шкала ScoreItemCard)
+            // 3. Вкладка «Анализ»: цвет итогового и компонентного баллов.
             composeRule.runOnIdle { tabIndex.value = 2 }
             composeRule.waitForIdle()
             assertEquals(expectedRed, textColor(strings.scoresTotalResult(Formatters.formatScore(requireNotNull(negativeMetrics.scores.totalScore), lang = AppLanguage.RU))))
-            composeRule.onNodeWithTag("tab_audit_list").performScrollToNode(hasTestTag("score_savings_rate"))
-            assertEquals(expectedRed, childTextColor("score_savings_rate", strings.scoreOutOfTen(requireNotNull(negativeMetrics.scores.components.scoreOf(FinancialAssessmentId.SAVINGS_RATE)))))
-            // В ScoreItemCard с score=0 полоса не заполнена (0f), поэтому для пиксельной проверки прогресс-бара используем score=3 (<5 NEGATIVE) в отдельном блоке ниже.
+            composeRule.onNodeWithTag("tab_audit_list").performScrollToNode(hasTestTag("audit_indicator_savings_rate"))
+            assertEquals(expectedRed, childTextColor("audit_indicator_savings_rate", strings.scoreSlashOutOfTen(requireNotNull(negativeMetrics.scores.components.scoreOf(FinancialAssessmentId.SAVINGS_RATE)).toString())))
 
             // 4. Вкладка «FIRE» (Hero + подпись графика при UNREACHABLE + ползунок доходности)
             composeRule.runOnIdle {
@@ -298,11 +297,11 @@ class UnifiedStatusColorsRobolectricTest {
     }
 
     @Test
-    fun `negative component progress bar in audit tab and checked scenario switch match unified red`() {
+    fun `negative audit component score and checked scenario switch match unified red`() {
         val inputWithNonZeroLowSavingsScore = FinancialInputData.usAverageData().copy(
             monthlyIncome = 5_000.0,
             monthlyExpenses = 5_200.0,
-            liquidAssets = 4_000.0, // safetyMonths = 0.77 -> score = 2 (негативный, полоса 20% ширины)
+            liquidAssets = 4_000.0, // safetyMonths = 0.77 -> score = 2 (негативный)
             financialAssets = 0.0,
             propertyAssets = 0.0,
             liabilities = 0.0
@@ -346,12 +345,9 @@ class UnifiedStatusColorsRobolectricTest {
                 showAudit.value = true
             }
             composeRule.waitForIdle()
-            composeRule.onNodeWithTag("audit_bar_list").performScrollToNode(hasTestTag("score_safety_months_progress"))
+            composeRule.onNodeWithTag("audit_bar_list").performScrollToNode(hasTestTag("audit_indicator_safety_months"))
             composeRule.waitForIdle()
-            val barNode = composeRule.onNodeWithTag("score_safety_months_progress", useUnmergedTree = true)
-                .fetchSemanticsNode()
-            val sampledFill = sampleProgressIndicatorFillPixel(barNode, fraction = 0.10f)
-            assertColorMatches("Audit SafetyMonths progress bar mismatch (dark=$isDark)", expectedRed, sampledFill)
+            assertEquals(expectedRed, childTextColor("audit_indicator_safety_months", strings.scoreSlashOutOfTen("2")))
 
             composeRule.onNodeWithTag("audit_bar_list").performScrollToNode(hasTestTag("score_gauge"))
             composeRule.waitForIdle()
@@ -522,18 +518,16 @@ class UnifiedStatusColorsRobolectricTest {
             composeRule.onNodeWithTag("neutral_tab_metrics_list").performScrollToNode(hasTestTag(realReturnCardTag))
             assertEquals(expectedYellow, childTextColor(realReturnCardTag, Formatters.formatPercent(neutralMetrics.realReturnPercent, AppLanguage.RU)))
 
-            // 3. Вкладка «Итоги и Баллы»: ScoreGauge, итоговый результат, карточка компонента и прогресс-бар
+            // 3. Вкладка «Анализ»: круговой индикатор, итоговый и компонентный баллы.
             composeRule.runOnIdle { tabIndex.value = 2 }
             composeRule.waitForIdle()
             assertEquals(expectedYellow, textColor(strings.scoresTotalResult(Formatters.formatScore(requireNotNull(neutralMetrics.scores.totalScore), lang = AppLanguage.RU))))
             val gaugeNode = composeRule.onNodeWithTag("score_gauge", useUnmergedTree = true).fetchSemanticsNode()
             assertNodeContainsColor("Neutral ScoreGauge arc (dark=$isDark)", gaugeNode, expectedYellow)
 
-            composeRule.onNodeWithTag("neutral_tab_audit_list").performScrollToNode(hasTestTag("score_cfs_progress"))
+            composeRule.onNodeWithTag("neutral_tab_audit_list").performScrollToNode(hasTestTag("audit_indicator_cfs"))
             composeRule.waitForIdle()
-            assertEquals(expectedYellow, childTextColor("score_cfs", strings.scoreOutOfTen(requireNotNull(neutralMetrics.scores.components.scoreOf(FinancialAssessmentId.CFS)))))
-            val cfsBarNode = composeRule.onNodeWithTag("score_cfs_progress", useUnmergedTree = true).fetchSemanticsNode()
-            assertColorMatches("Neutral Audit CFS progress bar (dark=$isDark)", expectedYellow, sampleProgressIndicatorFillPixel(cfsBarNode, fraction = 0.25f))
+            assertEquals(expectedYellow, childTextColor("audit_indicator_cfs", strings.scoreSlashOutOfTen(requireNotNull(neutralMetrics.scores.components.scoreOf(FinancialAssessmentId.CFS)).toString())))
 
             // 4. Вкладка «FIRE»: ползунок доходности при 0,00 %
             composeRule.runOnIdle { tabIndex.value = 3 }
