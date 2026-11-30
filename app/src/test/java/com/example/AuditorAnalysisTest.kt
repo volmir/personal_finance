@@ -92,6 +92,7 @@ class AuditorAnalysisTest {
         val input = FinancialInputData.usAverageData()
         val baseMetrics = FinanceCalculator.calculate(input, today = java.time.LocalDate.of(2026, 11, 1))
         val targetCapital = 1_234_567.89
+        assertEquals(FireStatus.REACHABLE, baseMetrics.fireStatus)
 
         for (lang in AppLanguage.values()) {
             val strings = com.example.util.localization.getAppStrings(lang)
@@ -111,6 +112,14 @@ class AuditorAnalysisTest {
                         it == String.format(java.util.Locale.ROOT, strings.exportFireTargetCapitalLine, expectedValue)
                     }
                 )
+                if (lang == AppLanguage.RU && status == FireStatus.UNREACHABLE) {
+                    val expectedTimeLine = String.format(
+                        java.util.Locale.ROOT,
+                        strings.exportFireTimeToRetirementLine,
+                        "Недостижимо при текущих параметрах"
+                    )
+                    assertTrue(export.lineSequence().any { it == expectedTimeLine })
+                }
                 assertEquals(targetCapital, metrics.retirementTargetCapital, 0.0)
             }
         }
@@ -345,15 +354,6 @@ class AuditorAnalysisTest {
         assertTrue(export.contains("Допущения модели"))
         assertTrue(export.contains("ориентир, а не прогноз и не гарантия"))
         assertTrue(export.indexOf("Допущения модели") < export.indexOf("⚠️ Важно"))
-    }
-
-    @Test
-    fun testExportSummaryUsesUnreachableFireText() {
-        val input = FinancialInputData.russiaAverageData()
-        val metrics = FinanceCalculator.calculate(input).copy(fireStatus = FireStatus.UNREACHABLE)
-        val export = AuditorAnalysisGenerator.generateExportSummary(input, metrics, AppLanguage.RU)
-
-        assertTrue(export.contains("Недостижимо при текущих параметрах"))
     }
 
     @Test

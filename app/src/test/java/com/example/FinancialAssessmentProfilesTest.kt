@@ -527,6 +527,20 @@ class FinancialAssessmentProfilesTest {
         val result = metrics.scores
         val expected = profile.expected
 
+        assertEquals(
+            "$label catalog",
+            FinancialAssessmentId.values().toList(),
+            result.components.components.map { it.id }
+        )
+        assertEquals(
+            "$label group catalog",
+            FinancialAssessmentGroup.values().toList(),
+            result.groups.map { it.group }
+        )
+        for (component in result.components.components) {
+            val score = component.score
+            assertTrue("$label ${component.id.stableId} score in range", score == null || score in 0..10)
+        }
         assertEquals("$label component scores", expected.scores, result.components.components.map { it.score })
         for ((index, group) in FinancialAssessmentGroup.values().withIndex()) {
             val expectedGroup = expected.groups[index]
@@ -565,31 +579,6 @@ class FinancialAssessmentProfilesTest {
         assertEquals(16, profiles.size)
         for (profile in profiles) {
             assertProfile(profile)
-        }
-    }
-
-    @Test
-    fun `all profiles with available total have full component catalog in order`() {
-        for (profile in profiles()) {
-            val metrics = FinanceCalculator.calculate(profile.input, today = fixedToday)
-            val result = metrics.scores
-            assertEquals(
-                "${profile.id} catalog",
-                FinancialAssessmentId.values().toList(),
-                result.components.components.map { it.id }
-            )
-            assertEquals(
-                "${profile.id} group catalog",
-                FinancialAssessmentGroup.values().toList(),
-                result.groups.map { it.group }
-            )
-            for (component in result.components.components) {
-                val score = component.score
-                assertTrue(
-                    "${profile.id} ${component.id.stableId} score in range",
-                    score == null || score in 0..10
-                )
-            }
         }
     }
 

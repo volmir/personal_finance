@@ -544,35 +544,10 @@ class AuditScoreScreenRobolectricTest {
         )
     }
 
-    @Test
-    fun `auditor opinion export is a single secondary action at the bottom of the opinion card`() {
-        val input = FinancialInputData.defaultData()
-        val metrics = FinanceCalculator.calculate(input, today = LocalDate.of(2025, 1, 1))
-        val opinion = AuditorAnalysisGenerator.generate(input, metrics, AppLanguage.RU)
-
-        composeRule.setContent {
-            MaterialTheme {
-                CompositionLocalProvider(
-                    LocalAppLanguage provides AppLanguage.RU,
-                    LocalAppStrings provides StringsRu
-                ) {
-                    AuditScoreScreen(inputData = input, metrics = metrics)
-                }
-            }
-        }
-
-        // Карточка финансовой оценки не меняется: её иконка экспорта на месте.
-        composeRule.onNodeWithTag("audit_score_header_card").assertExists()
-        composeRule.onNodeWithTag("share_audit_button").assertExists()
-
-        composeRule.onNode(hasScrollAction())
-            .performScrollToNode(hasTestTag("auditor_opinion_card"))
-
-        // Иконка экспорта в заголовке заключения удалена.
+    private fun assertOpinionExportAtCardBottom(indicators: List<AuditIndicatorAnalysis>) {
         composeRule.onAllNodes(hasTestTag("share_auditor_opinion_button"), useUnmergedTree = true)
             .assertCountEquals(0)
 
-        // Внизу карточки заключения ровно одна текстовая кнопка экспорта.
         composeRule.onAllNodes(hasTestTag("export_auditor_opinion_button"), useUnmergedTree = true)
             .assertCountEquals(1)
         val exportButton = composeRule.onNodeWithTag("export_auditor_opinion_button")
@@ -583,10 +558,9 @@ class AuditScoreScreenRobolectricTest {
             .assert(hasAnyAncestor(hasTestTag("auditor_opinion_card")))
             .assertTextEquals(StringsRu.exportAuditorOpinionButtonText)
 
-        // Кнопка находится после всего текста заключения и закрывает карточку.
         val buttonBounds = exportButton.getUnclippedBoundsInRoot()
         val cardBounds = composeRule.onNodeWithTag("auditor_opinion_card").getUnclippedBoundsInRoot()
-        (opinion.positive + opinion.neutral + opinion.negative + opinion.unavailable).forEach { item ->
+        indicators.forEach { item ->
             val textBounds = composeRule.onNodeWithTag("audit_indicator_${item.id}").getUnclippedBoundsInRoot()
             assertTrue(
                 "Audit item '${item.id}' must be above the export button",
@@ -671,8 +645,10 @@ class AuditScoreScreenRobolectricTest {
         val total = Formatters.formatScore(requireNotNull(metrics.scores.totalScore), AppLanguage.RU)
         composeRule.onNodeWithText(StringsRu.scoresTotalResult(total)).assertExists()
 
-        composeRule.onNode(hasScrollAction())
-            .performScrollToNode(hasTestTag("export_auditor_opinion_button"))
+        val auditList = composeRule.onNode(hasScrollAction())
+        auditList.performScrollToNode(hasTestTag("auditor_opinion_card"))
+        val opinion = AuditorAnalysisGenerator.generate(input, metrics, AppLanguage.RU)
+        assertOpinionExportAtCardBottom(opinion.positive + opinion.neutral + opinion.negative + opinion.unavailable)
         composeRule.onNodeWithTag("export_auditor_opinion_button")
             .performScrollTo()
             .assertIsDisplayed()
@@ -683,9 +659,12 @@ class AuditScoreScreenRobolectricTest {
         val opinionIntent = requireNotNull(opinionChooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT))
         assertEquals(Intent.ACTION_SEND, opinionIntent.action)
         assertEquals("text/plain", opinionIntent.type)
-        val expectedOpinion = AuditorAnalysisGenerator.generate(input, metrics, AppLanguage.RU)
-            .toFormattedShareText(input, metrics, AppLanguage.RU)
+        val expectedOpinion = opinion.toFormattedShareText(input, metrics, AppLanguage.RU)
         assertEquals(expectedOpinion, opinionIntent.getStringExtra(Intent.EXTRA_TEXT))
+
+        auditList.performScrollToNode(hasTestTag("developer_disclaimer_card"))
+        composeRule.onAllNodes(hasTestTag("export_button"), useUnmergedTree = true)
+            .assertCountEquals(0)
 
         composeRule.onNodeWithTag("nav_item_metrics").performClick()
         composeRule.onNode(hasScrollAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
@@ -701,28 +680,5 @@ class AuditScoreScreenRobolectricTest {
             AuditorAnalysisGenerator.generateExportSummary(input, metrics, AppLanguage.RU),
             resultsIntent.getStringExtra(Intent.EXTRA_TEXT)
         )
-    }
-
-    @Test
-    fun `shared results export button is absent from the audit tab`() {
-        val input = FinancialInputData.defaultData()
-        val metrics = FinanceCalculator.calculate(input, today = LocalDate.of(2025, 1, 1))
-
-        composeRule.setContent {
-            MaterialTheme {
-                CompositionLocalProvider(
-                    LocalAppLanguage provides AppLanguage.RU,
-                    LocalAppStrings provides StringsRu
-                ) {
-                    AuditScoreScreen(inputData = input, metrics = metrics)
-                }
-            }
-        }
-
-        composeRule.onNode(hasScrollAction())
-            .performScrollToNode(hasTestTag("developer_disclaimer_card"))
-
-        composeRule.onAllNodes(hasTestTag("export_button"), useUnmergedTree = true)
-            .assertCountEquals(0)
     }
 }

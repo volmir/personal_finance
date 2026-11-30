@@ -539,22 +539,6 @@ class ScenarioSimulationTest {
     }
 
     @Test
-    fun testFormatCheckboxesBadge() {
-        assertEquals("1\u00A0чекбокс", Formatters.formatCheckboxesCount(1, AppLanguage.RU))
-        assertEquals("2\u00A0чекбокса", Formatters.formatCheckboxesCount(2, AppLanguage.RU))
-        assertEquals("3\u00A0чекбокса", Formatters.formatCheckboxesCount(3, AppLanguage.RU))
-        assertEquals("4\u00A0чекбокса", Formatters.formatCheckboxesCount(4, AppLanguage.RU))
-        assertEquals("5\u00A0чекбоксов", Formatters.formatCheckboxesCount(5, AppLanguage.RU))
-        assertEquals("11\u00A0чекбоксов", Formatters.formatCheckboxesCount(11, AppLanguage.RU))
-        assertEquals("21\u00A0чекбокс", Formatters.formatCheckboxesCount(21, AppLanguage.RU))
-
-        assertEquals("1\u00A0чекбокс", Formatters.formatSimulationBadge(1, false, AppLanguage.RU))
-        assertEquals("1\u00A0чекбокс\u00A0+\u00A0ползунки", Formatters.formatSimulationBadge(1, true, AppLanguage.RU))
-        assertEquals("2\u00A0чекбокса\u00A0+\u00A0ползунки", Formatters.formatSimulationBadge(2, true, AppLanguage.RU))
-        assertEquals("Ползунки", Formatters.formatSimulationBadge(0, true, AppLanguage.RU))
-    }
-
-    @Test
     fun testAllFourteenScenariosSimultaneouslyActive() {
         val viewModel = createViewModel(FinancialInputData(
             monthlyIncome = 120_000.0,

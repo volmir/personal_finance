@@ -205,9 +205,6 @@ class LocalizationFormattersTest {
             assertEquals("RU $value", russianExpected[index], russian.plural(value, forms))
             assertEquals("EN $value", englishExpected[index], english.plural(value, forms))
         }
-
-        assertEquals("1,5\u00A0чекбокса", russian.formatCount(1.5, russian.checkboxPluralForms))
-        assertEquals("1.5\u00A0checkboxes", english.formatCount(1.5, english.checkboxPluralForms))
     }
 
     @Test

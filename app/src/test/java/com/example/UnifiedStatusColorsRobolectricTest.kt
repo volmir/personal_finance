@@ -19,7 +19,6 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -57,8 +56,6 @@ import com.example.ui.theme.SlateLightBackground
 import com.example.ui.theme.SlateLightCard
 import com.example.ui.theme.SlateLightSurface
 import com.example.ui.theme.StatusColors
-import com.example.ui.theme.SuccessGreenTextDark
-import com.example.ui.theme.SuccessGreenTextLight
 import com.example.ui.theme.WarningYellowTextDark
 import com.example.ui.theme.WarningYellowTextLight
 import com.example.util.Formatters
