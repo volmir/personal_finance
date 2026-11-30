@@ -5,7 +5,7 @@ Personal Finance & FIRE Audit — offline Android app (Kotlin, Jetpack Compose, 
 ## 0. Working rules
 
 - Reply to the user in **Russian**, briefly. Code identifiers and commit messages stay in English.
-- Current phase: **release hardening; `1.0.3` / `4` is in preparation, `1.0.2` / `3` remains the published release**. Fix defects and logical inconsistencies only. **No new features, no behavior changes beyond the fix, no refactors that are not needed for the fix.** If a fix would change a user-visible number, say so before applying it. Узкое исключение: согласованная очередь FA-01–FA-11 может менять правила оценки ровно в пределах утверждённой спецификации `docs/financial-assessment-methodology.md`; это отдельное функциональное изменение, а не выпуск версии.
+- Current phase: **release hardening; `1.0.3` / `4` is in preparation, `1.0.2` / `3` remains the published release**. Fix defects and logical inconsistencies only. **No new features, no behavior changes beyond the fix, no refactors that are not needed for the fix.** If a fix would change a user-visible number, say so before applying it. Узкие исключения: согласованная очередь FA-01–FA-11 может менять правила оценки ровно в пределах `docs/financial-assessment-methodology.md`, а очередь FIRE-M01–M09 — модель FIRE ровно в пределах `docs/fire-model-methodology.md`. Это согласованные функциональные изменения в рамках подготовки, а не выпуск версии. Численные результаты FIRE закономерно изменятся при реализации новой модели.
 - Minimal diffs: do not reformat, rename, or reorder untouched code. One logical change per commit.
 - Never silently edit a test expectation to make a test pass. If an expectation must change, state which value changed, by how much, and why.
 - Every bug fix ships with a regression test (boundary values for formulas).
@@ -42,17 +42,15 @@ Personal Finance & FIRE Audit — offline Android app (Kotlin, Jetpack Compose, 
 
 ## 2. Frozen product decisions (do not "fix" these)
 
-- Capital-gains tax is applied only when `financialAssets > 0`; with `financialAssets == 0` the effective rate is 0.
 - A zero savings rate is a **negative** indicator (score 0). Cash flow `<= 0` is negative too.
 - CFS (Коэффициент финансовой свободы) is separate from Fidelity. CFS uses net worth **including property**; texts must say so and that readiness to live on capital income is judged on the FIRE tab.
 - Fidelity benchmark compares liquid + financial assets minus debts not covered by property: `max(0, liabilities - property)`. Multiplier interpolation between benchmark ages stays; 0.5x up to age 25.
-- FIRE start capital is investable assets adjusted for uncovered debts (same formula as the Fidelity capital).
+- FIRE rules, including its distinct starting position, tax estimate, scenarios, dynamics, search contract and trajectory, are specified in [the FIRE model methodology](docs/fire-model-methodology.md). FIRE is not required to equal Fidelity; Fidelity retains its existing formula.
 - Net worth status rule (`>= 50% of assets` is positive) lives in `FinancialMetricEvaluator` and is used on Input, Metrics and Audit.
 - Комплексная оценка в рабочей 1.0.3 использует девять показателей: восемь с весами в четырёх группах и реальную доходность как отдельный параметр прогноза. Доступность, нормализация, покрытие, cap, статусы и три экспорта закреплены в [методике финансовой оценки](docs/financial-assessment-methodology.md). Опубликованная v1.0.2 использует прежнюю методику. В FA-* не менять остальные frozen decisions из этого раздела.
 - Yen (¥) amounts are shown and entered as whole numbers.
 - Simulation badge in the FIRE hero card sits to the right of "До пенсии осталось", only while simulating.
 - The simulator never changes the saved base input; the Audit and export always use base metrics.
-- findYearsToRetirement использует бисекцию, обоснование в KDoc; не заменять сеточным поиском без нового контрпримера.
 
 ## 3. Architecture map
 
@@ -93,7 +91,7 @@ Screens read base `metrics`; the FIRE tab shows `simulatedMetrics` while `isSimu
 - Status and score thresholds: `FinancialMetricEvaluator`. `StatusColors`, `ScoreColorEvaluator`, `AuditorAnalysisGenerator`, screens and strings must call it, not copy numbers.
 - Assessment weights and component order: `FinancialAssessmentId` and `FinancialAssessmentGroup`. Consume the single `CalculatedMetrics.scores` result in the badge, audit and exports.
 - Input limits: `FinancialInputLimits`. Scenario numbers: `ScenarioConstants`. Slider bounds: `SimulatorScaleCalculator`.
-- Capital for Fidelity/FIRE: one formula (liquid + financial − `max(0, liabilities − property)`).
+- Fidelity capital: one formula (liquid + financial − `max(0, liabilities − property)`). FIRE follows its separate approved specification in `docs/fire-model-methodology.md`.
 - Money display: `Formatters.formatMoney` and `Formatters.currencyFractionDigits`; do not format money by hand.
 - When you change a threshold or formula, also update: the description strings in all 6 languages, the audit texts, the tests, and `README.md` if it states the rule.
 
@@ -102,7 +100,7 @@ Screens read base `metrics`; the FIRE tab shows `simulatedMetrics` while `isSimu
 - Adding or changing a user-visible string: add it to `AppStrings` and implement it in **all six** `Strings??.kt` in the same change.
 - Strings that take a prefix or a number: check the final composed text in every language (no doubled punctuation such as `": :"`, correct Russian plural forms via `plural(...)` / `yearPluralForms`, French spaces before `:`).
 - Texts that describe a rule (intervals, thresholds, assumptions) must match the code exactly, including whether bounds are inclusive. Intervals are written as `>= a and < b`.
-- Assumptions text must not contradict the model (the model **does** estimate capital-gains tax on financial assets).
+- Assumptions text must match the applicable model specification; FIRE tax assumptions are defined in `docs/fire-model-methodology.md`.
 - Fastlane store texts live in `fastlane/metadata/android/<locale>/`; update them if user-visible behavior or wording changes. Short description limit is 80 characters.
 
 ## 6. Numbers and tests: pitfalls specific to this codebase
