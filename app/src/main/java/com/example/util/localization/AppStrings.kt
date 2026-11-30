@@ -226,6 +226,14 @@ interface AppStrings {
     val auditorOpinionTitle: String
     val auditorOpinionSubtitle: (count: Int) -> String
     val auditAssessmentCoverage: (coverage: Int) -> String
+    val assessmentMethodologyTitle: String
+    val assessmentGroupBudget: String
+    val assessmentGroupReserve: String
+    val assessmentGroupDebt: String
+    val assessmentGroupCapital: String
+    val assessmentMethodologyBody: (cap: String) -> String
+    val metricUnavailableWithoutExpenses: String
+    val metricEmergencyFundNotAssessed: String
     val auditUnavailableSection: (count: Int) -> String
     val auditNoScore: String
     val auditForecastOnly: String

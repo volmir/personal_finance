@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assert
@@ -44,7 +45,9 @@ import com.example.domain.model.AuditIndicatorStatus
 import com.example.ui.screens.AuditOpinionIndicatorItem
 import com.example.ui.screens.AuditScoreScreen
 import com.example.domain.FinancialAssessmentSummaryGenerator
+import com.example.domain.FinancialMetricEvaluator
 import com.example.domain.model.FinancialAssessmentComponent
+import com.example.domain.model.FinancialAssessmentGroup
 import com.example.domain.model.FinancialAssessmentId
 import com.example.ui.theme.MyApplicationTheme
 import com.example.util.Formatters
@@ -53,8 +56,10 @@ import com.example.util.localization.LocalAppLanguage
 import com.example.util.localization.LocalAppStrings
 import com.example.util.localization.StringsRu
 import com.example.util.localization.getAppStrings
+import java.text.NumberFormat
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -138,10 +143,19 @@ class AuditScoreScreenRobolectricTest {
             }
         }
         fun toggle(tag: String) {
-            composeRule.onNode(hasScrollAction()).performScrollToNode(hasTestTag("${tag}_toggle"))
-            composeRule.onNodeWithTag("${tag}_toggle").performClick()
+            val toggleTag = if (tag == "assessment_methodology") tag else "${tag}_toggle"
+            composeRule.onNode(hasScrollAction()).performScrollToNode(hasTestTag(toggleTag))
+            composeRule.onNodeWithTag(toggleTag).performClick()
         }
-        fun assertState(assumptionsExpanded: Boolean, disclaimerExpanded: Boolean) {
+        fun assertState(assumptionsExpanded: Boolean, disclaimerExpanded: Boolean, methodologyExpanded: Boolean) {
+            composeRule.onNode(hasScrollAction()).performScrollToNode(hasTestTag("assessment_methodology"))
+            assertEquals(
+                if (methodologyExpanded) StringsRu.metricCardCollapse else StringsRu.metricCardExpand,
+                composeRule.onNodeWithTag("assessment_methodology")
+                    .fetchSemanticsNode().config[SemanticsActions.OnClick].label
+            )
+            val body = composeRule.onNodeWithTag("assessment_methodology_body")
+            if (methodologyExpanded) body.assertExists() else body.assertDoesNotExist()
             for ((tag, expanded) in listOf(
                 "audit_assumptions_card" to assumptionsExpanded,
                 "developer_disclaimer_card" to disclaimerExpanded
@@ -154,24 +168,102 @@ class AuditScoreScreenRobolectricTest {
                 else composeRule.onNodeWithTag("${tag}_body").assertDoesNotExist()
             }
         }
+        toggle("assessment_methodology")
         toggle("audit_assumptions_card")
         composeRule.runOnIdle { showAudit.value = false }
         composeRule.runOnIdle { showAudit.value = true }
-        assertState(true, false)
+        assertState(true, false, true)
         restoration.emulateSavedInstanceStateRestore()
-        assertState(true, false)
+        assertState(true, false, true)
         toggle("developer_disclaimer_card")
-        assertState(true, true)
+        assertState(true, true, true)
+        toggle("assessment_methodology")
         toggle("audit_assumptions_card")
         restoration.emulateSavedInstanceStateRestore()
-        assertState(false, true)
+        assertState(false, true, false)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `methodology discloses catalog weights in the score card without clipping`() {
+        val input = FinancialInputData.defaultData()
+        val metrics = FinanceCalculator.calculate(input, today = LocalDate.of(2025, 1, 1))
+        val lang = AppLanguage.RU
+        val strings = StringsRu
+        val percentFormat = NumberFormat.getPercentInstance(lang.locale)
+        val weightedLabels = listOf(
+            strings.assessmentGroupBudget to FinancialAssessmentGroup.BUDGET.weightPercent,
+            strings.auditCashFlowTitle to FinancialAssessmentId.CASH_FLOW.weightPercent,
+            strings.auditSavingsRateTitle to FinancialAssessmentId.SAVINGS_RATE.weightPercent,
+            strings.assessmentGroupReserve to FinancialAssessmentGroup.RESERVE.weightPercent,
+            strings.auditEmergencyFundTitle to FinancialAssessmentId.EMERGENCY_FUND.weightPercent,
+            strings.auditSafetyMonthsTitle to FinancialAssessmentId.SAFETY_MONTHS.weightPercent,
+            strings.assessmentGroupDebt to FinancialAssessmentGroup.DEBT.weightPercent,
+            strings.auditDebtRatioTitle to FinancialAssessmentId.DEBT_RATIO.weightPercent,
+            strings.auditNetWorthTitle to FinancialAssessmentId.NET_WORTH.weightPercent,
+            strings.assessmentGroupCapital to FinancialAssessmentGroup.CAPITAL.weightPercent,
+            strings.auditFidelityTitle to FinancialAssessmentId.FIDELITY.weightPercent,
+            strings.auditCfsTitle to FinancialAssessmentId.CFS.weightPercent
+        )
+        val expandedTexts = weightedLabels.map { (name, weight) ->
+            "$name · ${percentFormat.format(weight / 100.0)}"
+        } + listOf(
+            "${strings.auditRealReturnTitle} · ${strings.auditForecastOnly}",
+            strings.assessmentMethodologyBody(Formatters.formatScore(FinancialMetricEvaluator.ASSESSMENT_SCORE_CAP, lang))
+        )
+        composeRule.setContent {
+            MaterialTheme {
+                CompositionLocalProvider(LocalAppLanguage provides lang, LocalAppStrings provides strings) {
+                    AuditScoreScreen(inputData = input, metrics = metrics)
+                }
+            }
+        }
+
+        val headerTag = "audit_score_header_card"
+        val toggle = composeRule.onNodeWithTag("assessment_methodology")
+        val body = composeRule.onNodeWithTag("assessment_methodology_body")
+        body.assertDoesNotExist()
+        toggle.assert(hasAnyAncestor(hasTestTag(headerTag)))
+            .assertTextEquals(strings.assessmentMethodologyTitle)
+            .assert(hasClickAction())
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+            .assertHeightIsAtLeast(48.dp)
+            .assertIsDisplayed()
+        assertEquals(strings.metricCardExpand, toggle.fetchSemanticsNode().config[SemanticsActions.OnClick].label)
+        toggle.performClick()
+        assertEquals(strings.metricCardCollapse, toggle.fetchSemanticsNode().config[SemanticsActions.OnClick].label)
+
+        val contents = hasAnyAncestor(hasTestTag("assessment_methodology_body"))
+        val textNodes = contents and SemanticsMatcher.keyIsDefined(SemanticsProperties.Text)
+        composeRule.onAllNodes(textNodes, useUnmergedTree = true).assertCountEquals(expandedTexts.size)
+        val headerBounds = composeRule.onNodeWithTag(headerTag).getUnclippedBoundsInRoot()
+        var previousBottom = toggle.getUnclippedBoundsInRoot().bottom
+        for (text in expandedTexts) {
+            val node = composeRule.onNode(contents and hasText(text), useUnmergedTree = true)
+            assertTextFits(node)
+            val bounds = node.getUnclippedBoundsInRoot()
+            assertTrue(bounds.top >= previousBottom)
+            assertTrue(bounds.left >= headerBounds.left && bounds.right <= headerBounds.right)
+            previousBottom = bounds.bottom
+        }
+        assertTrue(previousBottom <= headerBounds.bottom)
+        toggle.performClick()
+        body.assertDoesNotExist()
+        assertEquals(strings.metricCardExpand, toggle.fetchSemanticsNode().config[SemanticsActions.OnClick].label)
     }
 
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun `audit shows nine ordered indicator cards with base scores and no separate breakdown`() {
         val input = FinancialInputData.defaultData().copy(birthDate = "invalid-date")
-        val metrics = FinanceCalculator.calculate(input, today = LocalDate.of(2025, 1, 1))
+        val today = LocalDate.of(2025, 1, 1)
+        val metrics = FinanceCalculator.calculate(input, today = today)
+        val lowerReturn = FinanceCalculator.calculate(input.copy(nominalReturnPercent = 0.0), today = today)
+        assertNotEquals(
+            metrics.scores.components.scoreOf(FinancialAssessmentId.REAL_RETURN),
+            lowerReturn.scores.components.scoreOf(FinancialAssessmentId.REAL_RETURN)
+        )
+        assertEquals(metrics.scores.totalScore, lowerReturn.scores.totalScore)
         val lang = AppLanguage.RU
         val strings = StringsRu
         val opinion = AuditorAnalysisGenerator.generate(input, metrics, lang)
@@ -524,14 +616,15 @@ class AuditScoreScreenRobolectricTest {
             }
         }
 
-        // В карточке финансовой оценки осталась только прежняя иконка «Поделиться отчётом».
+        // В карточке оценки доступны раскрытие методики и прежняя иконка «Поделиться отчётом».
         composeRule.onNodeWithTag("audit_score_header_card").assertExists()
         assertTrue(metrics.scores.isComplete)
         composeRule.onNodeWithTag("audit_assessment_coverage").assertDoesNotExist()
         composeRule.onAllNodes(
             hasClickAction() and hasAnyAncestor(hasTestTag("audit_score_header_card")),
             useUnmergedTree = true
-        ).assertCountEquals(1)
+        ).assertCountEquals(2)
+        composeRule.onNodeWithTag("assessment_methodology").assert(hasClickAction())
         composeRule.onNodeWithTag("share_audit_button")
             .assertExists()
             .assert(hasClickAction())

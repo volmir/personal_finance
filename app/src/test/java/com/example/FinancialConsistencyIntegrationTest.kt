@@ -190,7 +190,7 @@ class FinancialConsistencyIntegrationTest {
     }
 
     @Test
-    fun `input and metrics screen value colors match evaluator for every profile`() {
+    fun `input and metrics screen value colors match status and availability for every profile`() {
         val lang = AppLanguage.RU
         val strings = getAppStrings(lang)
         var input by mutableStateOf(FinancialInputData.usAverageData())
@@ -211,9 +211,11 @@ class FinancialConsistencyIntegrationTest {
         }
 
         data class Value(val id: String, val title: String, val text: String)
+        val expenseDependentIds = setOf("emergency_fund", "safety_months", "cfs")
         for (profile in profiles()) {
             val calculated = FinanceCalculator.calculate(profile.input, today = today)
             val statuses = expectedStatuses(calculated)
+            val noExpenses = profile.input.monthlyExpenses == 0.0
             fun money(value: Double) = Formatters.formatMoney(value, profile.input.currencySymbol, lang)
             fun percent(value: Double) = Formatters.formatPercent(value, lang)
             val inputValues = listOf(
@@ -226,11 +228,19 @@ class FinancialConsistencyIntegrationTest {
                 Value("cash_flow", strings.metricCashFlowTitle, money(calculated.cashFlow)),
                 Value("savings_rate", strings.metricSavingsRateTitle, percent(calculated.savingsRate)),
                 Value("emergency_fund", strings.metricEmergencyFundTitle, money(calculated.emergencyFund)),
-                Value("safety_months", strings.metricSafetyMonthsTitle, "${Formatters.formatRatio(calculated.safetyMonths, lang)} ${strings.monthsSuffix}"),
+                Value("safety_months", strings.metricSafetyMonthsTitle, if (noExpenses) {
+                    strings.metricUnavailableWithoutExpenses
+                } else {
+                    "${Formatters.formatRatio(calculated.safetyMonths, lang)} ${strings.monthsSuffix}"
+                }),
                 Value("debt_ratio", strings.metricDebtRatioTitle, Formatters.formatRatio(calculated.debtRatio, lang)),
                 Value("net_worth", strings.metricNetWorthTitle, money(calculated.netWorth)),
                 Value("fidelity", strings.metricFidelityTitle, if (calculated.isFidelityAvailable) money(calculated.fidelityTarget) else strings.metricUnavailableValue),
-                Value("cfs", strings.metricCfsTitle, Formatters.formatRatio(calculated.financialFreedomRatio, lang)),
+                Value("cfs", strings.metricCfsTitle, if (noExpenses) {
+                    strings.metricUnavailableWithoutExpenses
+                } else {
+                    Formatters.formatRatio(calculated.financialFreedomRatio, lang)
+                }),
                 Value("real_return", strings.metricRealReturnTitle, percent(calculated.realReturnPercent))
             )
             for (inputScreen in listOf(true, false)) {
@@ -246,9 +256,13 @@ class FinancialConsistencyIntegrationTest {
                     composeRule.onAllNodes(hasText(value.text) and hasAnyAncestor(hasTestTag(tag)), useUnmergedTree = true).onFirst()
                         .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
                     assertEquals("${profile.name} $inputScreen ${value.id}", 1, layouts.size)
-                    val expectedColor = statuses[value.id]?.let {
-                        StatusColors.getTextColor(it, darkTheme = false)
-                    } ?: unavailableColor
+                    val status = if (!inputScreen && noExpenses && value.id in expenseDependentIds) {
+                        null
+                    } else {
+                        statuses[value.id]
+                    }
+                    val expectedColor = status?.let { StatusColors.getTextColor(it, darkTheme = false) }
+                        ?: unavailableColor
                     assertEquals("${profile.name} $inputScreen ${value.id}", expectedColor, layouts.single().layoutInput.style.color)
                 }
             }

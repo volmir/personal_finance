@@ -421,6 +421,27 @@ val StringsFr: AppStrings = object : AppStrings {
     override val auditorOpinionTitle: String = "Avis de l'Auditeur"
     override val auditorOpinionSubtitle: (count: Int) -> String = { count -> "Indicateurs de l’audit : $count" }
     override val auditAssessmentCoverage: (coverage: Int) -> String = { coverage -> "Évaluation incomplète · $coverage % des pondérations initiales prises en compte. Les indicateurs indisponibles figurent ci-dessous." }
+    override val assessmentMethodologyTitle: String = "Méthode de calcul"
+    override val assessmentGroupBudget: String = "Budget"
+    override val assessmentGroupReserve: String = "Réserve"
+    override val assessmentGroupDebt: String = "Dettes"
+    override val assessmentGroupCapital: String = "Patrimoine"
+    override val metricUnavailableWithoutExpenses: String = "Indisponible si les dépenses sont nulles"
+    override val metricEmergencyFundNotAssessed: String = "Si les dépenses sont nulles, on ne peut pas évaluer si la réserve suffit."
+    override val assessmentMethodologyBody: (cap: String) -> String = { cap ->
+        """
+        Les indicateurs reçoivent des notes entières de 0 à 10. La note globale est arrondie à une décimale. Certains indicateurs sont corrélés, comme la réserve et les mois de dépenses couverts, ou les mesures de dette et de patrimoine.
+
+        La moyenne pondérée d’un groupe exclut les indicateurs indisponibles. Le groupe conserve son poids. Si un groupe entier est indisponible, la note globale est recalculée avec les poids des groupes restants. La couverture est la part des poids initiaux des indicateurs disponibles. Les notes complètes et partielles ne sont comparables qu’à titre indicatif.
+
+        Le patrimoine net négatif ou les dettes sans actifs plafonnent la note globale à $cap.
+
+        Fidelity est un repère général lié à l’âge et au revenu. Un déficit budgétaire compte dans la note même lorsque le recours à l’épargne est prévu.
+
+        Cette méthode d’évaluation a été conçue par l’auteur. Elle ne garantit pas le bien-être financier. La projection FIRE est calculée séparément.
+        """.trimIndent()
+    }
+
     override val auditUnavailableSection: (count: Int) -> String = { count -> "Indicateurs sans note : $count" }
     override val auditNoScore: String = "Sans note"
     override val auditForecastOnly: String = "Hypothèse de projection · exclue du total"

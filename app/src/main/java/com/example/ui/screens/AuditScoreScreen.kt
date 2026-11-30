@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import android.content.Intent
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,12 +10,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.TrendingUp
@@ -28,10 +32,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -40,7 +49,10 @@ import com.example.data.model.FinancialInputData
 import com.example.domain.AuditIndicatorAnalysis
 import com.example.domain.AuditorAnalysisGenerator
 import com.example.domain.FinancialAssessmentSummaryGenerator
+import com.example.domain.FinancialMetricEvaluator
 import com.example.domain.model.AuditIndicatorStatus
+import com.example.domain.model.FinancialAssessmentGroup
+import com.example.domain.model.FinancialAssessmentId
 import com.example.ui.components.CollapsibleInfoCard
 import com.example.ui.components.ScoreGauge
 import com.example.ui.components.SecondaryActionButton
@@ -53,6 +65,7 @@ import com.example.ui.theme.WarningYellowBg
 import com.example.util.Formatters
 import com.example.util.localization.LocalAppLanguage
 import com.example.util.localization.LocalAppStrings
+import java.text.NumberFormat
 
 @Composable
 fun AuditScoreScreen(
@@ -67,6 +80,7 @@ fun AuditScoreScreen(
     val totalScore = scores.totalScore
     val summary = FinancialAssessmentSummaryGenerator.generate(scores, inputData, metrics, lang)
     val showCoverage = totalScore != null && scores.isIncomplete
+    var methodologyExpanded by rememberSaveable { mutableStateOf(false) }
 
     LazyColumn(
         modifier = modifier
@@ -173,6 +187,10 @@ fun AuditScoreScreen(
                             modifier = Modifier.testTag("audit_assessment_coverage")
                         )
                     }
+                    AssessmentMethodology(
+                        expanded = methodologyExpanded,
+                        onToggle = { methodologyExpanded = !methodologyExpanded }
+                    )
                 }
             }
         }
@@ -445,6 +463,91 @@ fun AuditScoreScreen(
                 )
             }
             Spacer(modifier = Modifier.height(16.dp))
+        }
+    }
+}
+
+@Composable
+private fun AssessmentMethodology(expanded: Boolean, onToggle: () -> Unit) {
+    val strings = LocalAppStrings.current
+    val lang = LocalAppLanguage.current
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .testTag("assessment_methodology")
+            .clickable(
+                role = Role.Button,
+                onClickLabel = if (expanded) strings.metricCardCollapse else strings.metricCardExpand,
+                onClick = onToggle
+            ),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = strings.assessmentMethodologyTitle,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.weight(1f)
+        )
+        Icon(
+            imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary
+        )
+    }
+
+    if (expanded) {
+        val percentFormat = NumberFormat.getPercentInstance(lang.locale)
+        fun withWeight(name: String, weight: Int): String =
+            "$name · ${percentFormat.format(weight / 100.0)}"
+
+        Column(
+            modifier = Modifier.fillMaxWidth().testTag("assessment_methodology_body"),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            for (group in FinancialAssessmentGroup.entries) {
+                val groupName = when (group) {
+                    FinancialAssessmentGroup.BUDGET -> strings.assessmentGroupBudget
+                    FinancialAssessmentGroup.RESERVE -> strings.assessmentGroupReserve
+                    FinancialAssessmentGroup.DEBT -> strings.assessmentGroupDebt
+                    FinancialAssessmentGroup.CAPITAL -> strings.assessmentGroupCapital
+                }
+                Column {
+                    Text(
+                        text = withWeight(groupName, group.weightPercent),
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                    for (id in FinancialAssessmentId.entries.filter { it.group == group }) {
+                        val name = when (id) {
+                            FinancialAssessmentId.CASH_FLOW -> strings.auditCashFlowTitle
+                            FinancialAssessmentId.SAVINGS_RATE -> strings.auditSavingsRateTitle
+                            FinancialAssessmentId.EMERGENCY_FUND -> strings.auditEmergencyFundTitle
+                            FinancialAssessmentId.SAFETY_MONTHS -> strings.auditSafetyMonthsTitle
+                            FinancialAssessmentId.DEBT_RATIO -> strings.auditDebtRatioTitle
+                            FinancialAssessmentId.NET_WORTH -> strings.auditNetWorthTitle
+                            FinancialAssessmentId.FIDELITY -> strings.auditFidelityTitle
+                            FinancialAssessmentId.CFS -> strings.auditCfsTitle
+                            FinancialAssessmentId.REAL_RETURN -> strings.auditRealReturnTitle
+                        }
+                        Text(
+                            text = withWeight(name, id.weightPercent),
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+            }
+            Text(
+                text = "${strings.auditRealReturnTitle} · ${strings.auditForecastOnly}",
+                style = MaterialTheme.typography.bodySmall
+            )
+            Text(
+                text = strings.assessmentMethodologyBody(
+                    Formatters.formatScore(FinancialMetricEvaluator.ASSESSMENT_SCORE_CAP, lang)
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }

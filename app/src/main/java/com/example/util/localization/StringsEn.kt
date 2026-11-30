@@ -421,6 +421,27 @@ val StringsEn: AppStrings = object : AppStrings {
     override val auditorOpinionTitle: String = "Auditor Opinion"
     override val auditorOpinionSubtitle: (count: Int) -> String = { count -> "Audit indicators: $count" }
     override val auditAssessmentCoverage: (coverage: Int) -> String = { coverage -> "Incomplete assessment · $coverage% of original weights covered. Unavailable indicators are listed below." }
+    override val assessmentMethodologyTitle: String = "Scoring methodology"
+    override val assessmentGroupBudget: String = "Budget"
+    override val assessmentGroupReserve: String = "Reserve"
+    override val assessmentGroupDebt: String = "Debt"
+    override val assessmentGroupCapital: String = "Capital"
+    override val metricUnavailableWithoutExpenses: String = "Unavailable with zero expenses"
+    override val metricEmergencyFundNotAssessed: String = "Reserve adequacy is not assessed when expenses are zero."
+    override val assessmentMethodologyBody: (cap: String) -> String = { cap ->
+        """
+        Indicator scores are whole numbers from 0 to 10. The overall score is rounded to one decimal place. Some indicators are correlated, such as the reserve and months of expenses covered, or the debt and capital measures.
+
+        Unavailable indicators are excluded from the group's weighted average. The group keeps its weight. If an entire group is unavailable, the score is recalculated using the remaining group weights. Coverage is the share of original weights for available indicators. Full and partial scores are only loosely comparable.
+
+        The overall score is capped at $cap for negative net worth or debt without assets.
+
+        Fidelity is a general benchmark based on age and income. A budget deficit affects the score even when drawing down savings is planned.
+
+        This is the author's scoring method. It offers no guarantee of financial well-being. The FIRE projection is calculated separately.
+        """.trimIndent()
+    }
+
     override val auditUnavailableSection: (count: Int) -> String = { count -> "Unscored indicators: $count" }
     override val auditNoScore: String = "No score"
     override val auditForecastOnly: String = "Forecast assumption · excluded from the total"

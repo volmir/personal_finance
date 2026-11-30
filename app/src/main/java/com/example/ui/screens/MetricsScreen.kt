@@ -79,6 +79,12 @@ fun MetricsScreen(
     val filterScrollState = rememberSaveable(saver = ScrollState.Saver) { ScrollState(0) }
     // Состояние принадлежит показателю, даже когда фильтр исключает его из LazyColumn.
     var expandedMetrics by rememberSaveable { mutableStateOf(setOf<String>()) }
+    val noExpenses = inputData.monthlyExpenses == 0.0
+    val reserveColor = if (noExpenses) {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    } else {
+        StatusColors.getColor(FinancialMetricEvaluator.getSafetyMonthsStatus(metrics.safetyMonths))
+    }
 
     LazyColumn(
         modifier = modifier
@@ -218,6 +224,11 @@ fun MetricsScreen(
         // 3. Подушка безопасности
         if (selectedCategory == MetricFilterCategory.ALL || selectedCategory == MetricFilterCategory.CAPITAL_RISKS) {
             item(key = "emergency_fund") {
+                val reserveSource = if (inputData.includeFinancialInEmergencyFund) {
+                    strings.metricEmergencyFundSubLiquidPlusFin
+                } else {
+                    strings.metricEmergencyFundSubOnlyLiquid
+                }
                 MetricCard(
                     title = strings.metricEmergencyFundTitle,
                     expanded = "emergency_fund" in expandedMetrics,
@@ -228,8 +239,8 @@ fun MetricsScreen(
                     formula = strings.metricEmergencyFundFormula,
                     description = strings.metricEmergencyFundDesc,
                     icon = Icons.Default.Shield,
-                    highlightColor = StatusColors.getColor(FinancialMetricEvaluator.getSafetyMonthsStatus(metrics.safetyMonths)),
-                    subValue = if (inputData.includeFinancialInEmergencyFund) strings.metricEmergencyFundSubLiquidPlusFin else strings.metricEmergencyFundSubOnlyLiquid
+                    highlightColor = reserveColor,
+                    subValue = if (noExpenses) "$reserveSource\n${strings.metricEmergencyFundNotAssessed}" else reserveSource
                 )
             }
         }
@@ -243,7 +254,11 @@ fun MetricsScreen(
                     onExpandedChange = { expanded ->
                         expandedMetrics = if (expanded) expandedMetrics + "safety_months" else expandedMetrics - "safety_months"
                     },
-                    value = "${Formatters.formatRatio(metrics.safetyMonths, lang)} ${strings.monthsSuffix}",
+                    value = if (noExpenses) {
+                        strings.metricUnavailableWithoutExpenses
+                    } else {
+                        "${Formatters.formatRatio(metrics.safetyMonths, lang)} ${strings.monthsSuffix}"
+                    },
                     formula = strings.metricSafetyMonthsFormula,
                     description = strings.metricSafetyMonthsDesc(
                         strings.formatThreshold(FinancialMetricEvaluator.SAFETY_MONTHS_NEUTRAL_THRESHOLD),
@@ -251,8 +266,8 @@ fun MetricsScreen(
                         strings.formatThreshold(FinancialMetricEvaluator.SAFETY_MONTHS_TIER_EXCELLENT)
                     ),
                     icon = Icons.Default.AvTimer,
-                    highlightColor = StatusColors.getColor(FinancialMetricEvaluator.getSafetyMonthsStatus(metrics.safetyMonths)),
-                    subValue = strings.metricSafetyMonthsSub(
+                    highlightColor = reserveColor,
+                    subValue = if (noExpenses) null else strings.metricSafetyMonthsSub(
                         strings.formatThreshold(FinancialMetricEvaluator.SAFETY_MONTHS_NEUTRAL_THRESHOLD),
                         strings.formatThreshold(FinancialMetricEvaluator.SAFETY_MONTHS_POSITIVE_THRESHOLD),
                         strings.formatThreshold(FinancialMetricEvaluator.SAFETY_MONTHS_TIER_EXCELLENT)
@@ -417,7 +432,11 @@ fun MetricsScreen(
                     onExpandedChange = { expanded ->
                         expandedMetrics = if (expanded) expandedMetrics + "cfs" else expandedMetrics - "cfs"
                     },
-                    value = Formatters.formatRatio(metrics.financialFreedomRatio, lang),
+                    value = if (noExpenses) {
+                        strings.metricUnavailableWithoutExpenses
+                    } else {
+                        Formatters.formatRatio(metrics.financialFreedomRatio, lang)
+                    },
                     formula = strings.metricCfsFormula,
                     description = strings.metricCfsDesc(
                         strings.formatThreshold(FinancialMetricEvaluator.CFS_THRESHOLD_DEBT),
@@ -428,8 +447,12 @@ fun MetricsScreen(
                         strings.formatThreshold(FinancialMetricEvaluator.CFS_THRESHOLD_INDEPENDENCE)
                     ),
                     icon = Icons.Default.CompassCalibration,
-                    highlightColor = StatusColors.getColor(FinancialMetricEvaluator.getCfsStatus(metrics.financialFreedomRatio)),
-                    subValue = FinancialMetricEvaluator.getCfsStageDescription(metrics.financialFreedomRatio, lang)
+                    highlightColor = if (noExpenses) {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    } else {
+                        StatusColors.getColor(FinancialMetricEvaluator.getCfsStatus(metrics.financialFreedomRatio))
+                    },
+                    subValue = if (noExpenses) null else FinancialMetricEvaluator.getCfsStageDescription(metrics.financialFreedomRatio, lang)
                 )
             }
         }

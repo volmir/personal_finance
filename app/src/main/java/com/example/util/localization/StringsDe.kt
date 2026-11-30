@@ -421,6 +421,27 @@ val StringsDe: AppStrings = object : AppStrings {
     override val auditorOpinionTitle: String = "Auditoren-Gutachten"
     override val auditorOpinionSubtitle: (count: Int) -> String = { count -> "Kennzahlen im Audit: $count" }
     override val auditAssessmentCoverage: (coverage: Int) -> String = { coverage -> "Unvollständige Bewertung · $coverage % der ursprünglichen Gewichte berücksichtigt. Fehlende Bewertungen stehen unten." }
+    override val assessmentMethodologyTitle: String = "Berechnungsmethode"
+    override val assessmentGroupBudget: String = "Budget"
+    override val assessmentGroupReserve: String = "Rücklagen"
+    override val assessmentGroupDebt: String = "Schulden"
+    override val assessmentGroupCapital: String = "Vermögen"
+    override val metricUnavailableWithoutExpenses: String = "Bei null Ausgaben nicht verfügbar"
+    override val metricEmergencyFundNotAssessed: String = "Ob die Rücklage ausreicht, lässt sich bei null Ausgaben nicht bewerten."
+    override val assessmentMethodologyBody: (cap: String) -> String = { cap ->
+        """
+        Die Kennzahlen erhalten ganze Punkte von 0 bis 10. Die Gesamtpunktzahl wird auf eine Nachkommastelle gerundet. Einige Kennzahlen hängen zusammen, etwa Rücklage und abgedeckte Monate oder Schulden- und Vermögenskennzahlen.
+
+        Nicht verfügbare Kennzahlen entfallen im gewichteten Gruppendurchschnitt. Das Gruppengewicht bleibt dabei gleich. Fällt eine ganze Gruppe aus, wird die Gesamtpunktzahl mit den Gewichten der übrigen Gruppen neu berechnet. Die Abdeckung ist der Anteil der ursprünglichen Gewichte verfügbarer Kennzahlen. Vollständige und unvollständige Bewertungen sind nur bedingt vergleichbar.
+
+        Bei negativem Nettovermögen oder Schulden ohne Vermögen beträgt die Gesamtpunktzahl höchstens $cap.
+
+        Fidelity ist ein allgemeiner Richtwert auf Basis von Alter und Einkommen. Ein Budgetdefizit fließt auch bei geplantem Verbrauch von Ersparnissen in die Bewertung ein.
+
+        Diese Bewertungsmethode wurde vom Autor entwickelt. Sie garantiert keinen finanziellen Wohlstand. Die FIRE-Prognose wird separat berechnet.
+        """.trimIndent()
+    }
+
     override val auditUnavailableSection: (count: Int) -> String = { count -> "Ohne Bewertung: $count" }
     override val auditNoScore: String = "Keine Bewertung"
     override val auditForecastOnly: String = "Prognoseannahme · fließt nicht in die Gesamtbewertung ein"

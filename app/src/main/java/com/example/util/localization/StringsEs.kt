@@ -421,6 +421,27 @@ val StringsEs: AppStrings = object : AppStrings {
     override val auditorOpinionTitle: String = "Dictamen del Auditor"
     override val auditorOpinionSubtitle: (count: Int) -> String = { count -> "Indicadores de la auditoría: $count" }
     override val auditAssessmentCoverage: (coverage: Int) -> String = { coverage -> "Evaluación incompleta · se ha tenido en cuenta el $coverage % de los pesos originales. Los indicadores no disponibles se muestran abajo." }
+    override val assessmentMethodologyTitle: String = "Método de cálculo"
+    override val assessmentGroupBudget: String = "Presupuesto"
+    override val assessmentGroupReserve: String = "Reserva"
+    override val assessmentGroupDebt: String = "Deudas"
+    override val assessmentGroupCapital: String = "Patrimonio"
+    override val metricUnavailableWithoutExpenses: String = "No disponible si los gastos son cero"
+    override val metricEmergencyFundNotAssessed: String = "Si los gastos son cero, no se puede evaluar si la reserva es suficiente."
+    override val assessmentMethodologyBody: (cap: String) -> String = { cap ->
+        """
+        Los indicadores reciben puntuaciones enteras de 0 a 10. La puntuación global se redondea a un decimal. Algunos indicadores están correlacionados, como la reserva y los meses de gastos cubiertos, o los indicadores de deuda y patrimonio.
+
+        La media ponderada de cada grupo excluye los indicadores no disponibles y el grupo conserva su peso. Si falta un grupo entero, se recalcula la puntuación con los pesos de los grupos restantes. La cobertura es la proporción de los pesos originales de los indicadores disponibles. Las puntuaciones completas y parciales solo son comparables de forma orientativa.
+
+        Con patrimonio neto negativo o deudas sin activos, la puntuación global se limita a $cap.
+
+        Fidelity es una referencia general basada en la edad y los ingresos. El déficit presupuestario afecta a la puntuación aunque se haya previsto recurrir a los ahorros.
+
+        Este método de evaluación es obra del autor. No garantiza el bienestar financiero. La proyección FIRE se calcula por separado.
+        """.trimIndent()
+    }
+
     override val auditUnavailableSection: (count: Int) -> String = { count -> "Indicadores sin puntuación: $count" }
     override val auditNoScore: String = "Sin puntuación"
     override val auditForecastOnly: String = "Supuesto de la proyección · excluido del total"

@@ -423,6 +423,27 @@ val StringsRu: AppStrings = object : AppStrings {
     override val auditorOpinionTitle: String = "Аудиторское заключение"
     override val auditorOpinionSubtitle: (count: Int) -> String = { count -> "Показатели аудита: $count" }
     override val auditAssessmentCoverage: (coverage: Int) -> String = { coverage -> "Неполная оценка · учтено $coverage% исходных весов. Недоступные показатели указаны ниже." }
+    override val assessmentMethodologyTitle: String = "Методика расчёта"
+    override val assessmentGroupBudget: String = "Бюджет"
+    override val assessmentGroupReserve: String = "Резерв"
+    override val assessmentGroupDebt: String = "Долги"
+    override val assessmentGroupCapital: String = "Капитал"
+    override val metricUnavailableWithoutExpenses: String = "Недоступно при нулевых расходах"
+    override val metricEmergencyFundNotAssessed: String = "Достаточность резерва не оценена при нулевых расходах."
+    override val assessmentMethodologyBody: (cap: String) -> String = { cap ->
+        """
+        Баллы показателей — целые от 0 до 10. Итог округляется до одного десятичного знака. Некоторые показатели связаны между собой: например, резерв и запас месяцев, показатели долга и капитала.
+
+        Недоступные показатели исключаются из взвешенного среднего внутри группы, её вес сохраняется. Если недоступна вся группа, итог пересчитывается по весам оставшихся групп. Покрытие — доля исходных весов доступных показателей. Сравнение полной и неполной оценок условно.
+
+        При отрицательном чистом капитале или долгах без активов итог ограничен сверху $cap.
+
+        Fidelity — общий ориентир по возрасту и доходу. Оценка учитывает дефицит бюджета даже при плановом расходовании накоплений.
+
+        Это авторская оценочная методика. Она не гарантирует благосостояния. Прогноз FIRE рассчитывается отдельно.
+        """.trimIndent()
+    }
+
     override val auditUnavailableSection: (count: Int) -> String = { count -> "Без оценки: $count" }
     override val auditNoScore: String = "Нет оценки"
     override val auditForecastOnly: String = "Параметр прогноза · не входит в итог"

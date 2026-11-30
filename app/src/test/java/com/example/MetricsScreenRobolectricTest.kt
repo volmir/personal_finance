@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assert
@@ -25,6 +26,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
@@ -38,7 +40,11 @@ import androidx.test.core.app.ApplicationProvider
 import com.example.data.model.FinancialInputData
 import com.example.domain.AuditorAnalysisGenerator
 import com.example.domain.FinanceCalculator
+import com.example.domain.FinancialMetricEvaluator
+import com.example.domain.model.FinancialAssessmentId
 import com.example.ui.screens.MetricsScreen
+import com.example.ui.theme.StatusColors
+import com.example.util.Formatters
 import com.example.util.localization.AppLanguage
 import com.example.util.localization.LocalAppLanguage
 import com.example.util.localization.LocalAppStrings
@@ -120,6 +126,90 @@ class MetricsScreenRobolectricTest {
     }
 
     private fun metricCardTag(title: String): String = "metric_card_${title.replace(" ", "_")}"
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `zero expenses hide ratio fallbacks and keep the actual emergency fund amount`() {
+        val base = FinancialInputData.usAverageData().copy(
+            liquidAssets = 12_000.0,
+            includeFinancialInEmergencyFund = false
+        )
+        val input = mutableStateOf(base.copy(monthlyIncome = 0.0, monthlyExpenses = 0.0))
+        val today = LocalDate.of(2026, 11, 6)
+        val zeroMetrics = FinanceCalculator.calculate(input.value, today = today)
+        val baseMetrics = FinanceCalculator.calculate(base, today = today)
+        val lang = AppLanguage.RU
+        val strings = StringsRu
+        val unavailable = "Недоступно при нулевых расходах"
+        val listTag = "expense_metrics"
+        val neutralColor = lightColorScheme().onSurfaceVariant
+
+        assertEquals(12.0, zeroMetrics.safetyMonths, 0.0)
+        assertEquals(30.0, zeroMetrics.financialFreedomRatio, 0.0)
+        for (id in listOf(FinancialAssessmentId.SAFETY_MONTHS, FinancialAssessmentId.EMERGENCY_FUND, FinancialAssessmentId.CFS)) {
+            assertEquals(null, zeroMetrics.scores.components.scoreOf(id))
+        }
+
+        composeRule.setContent {
+            MaterialTheme(colorScheme = lightColorScheme()) {
+                CompositionLocalProvider(LocalAppLanguage provides lang, LocalAppStrings provides strings) {
+                    MetricsScreen(
+                        inputData = input.value,
+                        metrics = FinanceCalculator.calculate(input.value, today = today),
+                        modifier = Modifier.testTag(listTag)
+                    )
+                }
+            }
+        }
+
+        fun assertValue(title: String, expected: String, color: Color): String {
+            val cardTag = metricCardTag(title)
+            composeRule.onNodeWithTag(listTag).performScrollToNode(hasTestTag(cardTag))
+            val value = composeRule.onNode(
+                hasTestTag("metric_card_value") and hasAnyAncestor(hasTestTag(cardTag)),
+                useUnmergedTree = true
+            ).assertTextEquals(expected)
+            val results = mutableListOf<TextLayoutResult>()
+            val action = value.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action
+            assertTrue(action?.invoke(results) == true)
+            val layout = results.single()
+            assertEquals(color, layout.layoutInput.style.color)
+            assertTrue("$title must wrap without clipping", !layout.hasVisualOverflow)
+            val info = composeRule.onNode(
+                hasTestTag("metric_card_info") and hasAnyAncestor(hasTestTag(cardTag)),
+                useUnmergedTree = true
+            )
+            assertTrue(value.getUnclippedBoundsInRoot().right <= info.getUnclippedBoundsInRoot().left)
+            return cardTag
+        }
+
+        val fundAmount = Formatters.formatMoney(12_000.0, base.currencySymbol, lang)
+        val fundTag = assertValue(strings.metricEmergencyFundTitle, fundAmount, neutralColor)
+        composeRule.onNode(
+            hasAnyAncestor(hasTestTag(fundTag)) and hasText("Достаточность резерва не оценена при нулевых расходах.", substring = true),
+            useUnmergedTree = true
+        ).assertExists()
+        assertValue(strings.metricSafetyMonthsTitle, unavailable, neutralColor)
+        assertValue(strings.metricCfsTitle, unavailable, neutralColor)
+
+        val cashFlowColor = StatusColors.getTextColor(FinancialMetricEvaluator.getCashFlowStatus(0.0), darkTheme = false)
+        val savingsColor = StatusColors.getTextColor(FinancialMetricEvaluator.getSavingsRateStatus(0.0), darkTheme = false)
+        assertEquals(0.0, zeroMetrics.cashFlow, 0.0)
+        assertEquals(0.0, zeroMetrics.savingsRate, 0.0)
+        assertValue(strings.metricCashFlowTitle, Formatters.formatMoney(0.0, base.currencySymbol, lang), cashFlowColor)
+        assertValue(strings.metricSavingsRateTitle, Formatters.formatPercent(0.0, lang), savingsColor)
+
+        composeRule.runOnIdle { input.value = base }
+        val reserveColor = StatusColors.getTextColor(
+            FinancialMetricEvaluator.getSafetyMonthsStatus(baseMetrics.safetyMonths), darkTheme = false
+        )
+        assertValue(strings.metricEmergencyFundTitle, fundAmount, reserveColor)
+        assertValue(strings.metricSafetyMonthsTitle, "${Formatters.formatRatio(baseMetrics.safetyMonths, lang)} ${strings.monthsSuffix}", reserveColor)
+        val cfsColor = StatusColors.getTextColor(
+            FinancialMetricEvaluator.getCfsStatus(baseMetrics.financialFreedomRatio), darkTheme = false
+        )
+        assertValue(strings.metricCfsTitle, Formatters.formatRatio(baseMetrics.financialFreedomRatio, lang), cfsColor)
+    }
 
     @Test
     fun `invalid birth date shows unavailable Fidelity subtitle in every language`() {
