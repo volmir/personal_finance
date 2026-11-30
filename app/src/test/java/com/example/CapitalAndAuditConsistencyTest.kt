@@ -13,6 +13,7 @@ import com.example.util.localization.AppLanguage
 import java.time.LocalDate
 import kotlin.random.Random
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -20,23 +21,61 @@ class CapitalAndAuditConsistencyTest {
     private val today = LocalDate.of(2026, 11, 6)
 
     @Test
-    fun `FIRE start capital equals nonnegative shared Fidelity capital for 1000 seeded inputs`() {
+    fun `FIRE deducts scenario debt separately from the Fidelity benchmark for 1000 seeded inputs`() {
         val random = Random(20261106)
+        val scenarioRandom = Random(20261108)
         repeat(1_000) { index ->
             val liquid = random.nextDouble(0.0, 1e12)
             val financial = random.nextDouble(0.0, 1e12)
             val property = random.nextDouble(0.0, 1e12)
-            val liabilities = when (index % 4) {
+            val originalDebt = when (index % 4) {
                 0 -> property
                 1 -> property + liquid + financial
                 else -> random.nextDouble(0.0, 1e12)
             }
+            val scenarioDebt = if (index % 2 == 0) 0.0 else scenarioRandom.nextDouble(0.0, 1e12)
+            val liabilities = originalDebt + scenarioDebt
             val input = FinancialInputData.usAverageData().copy(
                 liquidAssets = liquid, financialAssets = financial, propertyAssets = property, liabilities = liabilities
             )
-            val expected = maxOf(0.0, FinancialMetricEvaluator.fidelityCapital(liquid, financial, property, liabilities))
-            assertEquals("input $index", expected, ProjectionParams.fireStartCapital(input), 0.0)
-            assertEquals("params $index", expected, ProjectionParams.from(input, today = today).startCapital, 0.0)
+            val expected = liquid + financial - maxOf(0.0, originalDebt - property) - scenarioDebt
+            assertEquals("input $index", expected, ProjectionParams.fireStartCapital(input, scenarioDebt), 0.001)
+            val params = ProjectionParams.from(input, today = today, uncoveredScenarioDebt = scenarioDebt)
+            assertEquals("params $index", expected, params.startCapital, 0.001)
+            assertEquals("Fidelity $index", liquid + financial - maxOf(0.0, liabilities - property),
+                FinancialMetricEvaluator.fidelityCapital(liquid, financial, property, liabilities), 0.0)
+        }
+    }
+
+    @Test
+    fun `base FIRE position preserves the sign across property and asset coverage boundaries`() {
+        val standard = FinancialInputData.usAverageData()
+        for ((debt, position) in listOf(
+            0.0 to 55_000.0, 280_000.0 to 55_000.0, 335_000.0 to 0.0,
+            400_000.0 to -65_000.0, 2_000_000.0 to -1_665_000.0
+        )) {
+            val input = standard.copy(liabilities = debt)
+            assertEquals("D=$debt", position, ProjectionParams.from(input, today = today).startCapital, 0.0)
+        }
+    }
+
+    @Test
+    fun `FIRE accounts for uncovered expenses and the property remaining after a sale`() {
+        val base = FinancialInputData.usAverageData()
+        val stressed = base.copy(liquidAssets = 0.0, financialAssets = 0.0, liabilities = 325_000.0)
+        assertEquals(-145_000.0, ProjectionParams.fireStartCapital(stressed, 145_000.0), 0.0)
+        assertEquals(-265_000.0,
+            ProjectionParams.fireStartCapital(stressed.copy(liabilities = 545_000.0), 145_000.0), 0.0)
+        val sold = base.copy(liquidAssets = 135_000.0, propertyAssets = 160_000.0)
+        assertEquals(155_000.0, ProjectionParams.fireStartCapital(sold), 0.0)
+    }
+
+    @Test
+    fun `scenario debt must be within total liabilities`() {
+        val input = FinancialInputData.usAverageData().copy(liabilities = 100.0)
+        assertEquals(54_900.0, ProjectionParams.fireStartCapital(input, 100.0), 0.0)
+        for (debt in listOf(-0.01, 100.01, Double.NaN, Double.POSITIVE_INFINITY)) {
+            assertThrows(IllegalArgumentException::class.java) { ProjectionParams.fireStartCapital(input, debt) }
         }
     }
 

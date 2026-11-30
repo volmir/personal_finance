@@ -4,15 +4,88 @@ import com.example.domain.ProjectionEngine
 import com.example.domain.FinancialInputLimits
 import com.example.domain.ProjectionParams
 import com.example.domain.TemporaryExpense
+import com.example.domain.advanceBalance
 import com.example.data.model.FireStatus
 import com.example.ui.components.interpolateAccumulatedCapital
 import kotlin.math.abs
+import kotlin.math.ln
+import kotlin.math.sqrt
 import kotlin.random.Random
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ProjectionEngineTest {
+
+    @Test
+    fun `debt earns no return and cash flow pays it off before investment`() {
+        for (rate in listOf(0.1, 0.0, -0.1)) {
+            assertEquals(-100.0, advanceBalance(-100.0, 0.0, 3.0, rate), 0.0)
+            assertEquals(-100.0, advanceBalance(-100.0, 50.0, 0.0, rate), 0.0)
+            assertEquals(-25.0, advanceBalance(-100.0, 50.0, 1.5, rate), 0.0)
+            assertEquals(0.0, advanceBalance(-100.0, 50.0, 2.0, rate), 0.0)
+            assertEquals(50.0, advanceBalance(-100.0, 50.0, 3.0, rate), 1e-10)
+            assertEquals(-50.0, advanceBalance(0.0, -100.0, 0.5, rate), 0.0)
+        }
+        assertEquals(-100.0, advanceBalance(100.0, -100.0, 2.0, 0.0), 0.0)
+    }
+
+    @Test
+    fun `negative cash flow compounds until capital is depleted and then grows debt linearly`() {
+        val growth = sqrt(1.25)
+        val expectedPositive = 100.0 * growth - 100.0 * (growth - 1.0) / 0.25
+        assertEquals(expectedPositive, advanceBalance(100.0, -100.0, 0.5, 0.25), 1e-10)
+        val yearsToZero = ln(4.0 / 3.0) / ln(1.25)
+        assertEquals(-100.0 * (2.0 - yearsToZero), advanceBalance(100.0, -100.0, 2.0, 0.25), 1e-10)
+        val yearsToZeroAtNegativeRate = ln(0.8) / ln(0.75)
+        assertEquals(-100.0 * (2.0 - yearsToZeroAtNegativeRate),
+            advanceBalance(100.0, -100.0, 2.0, -0.25), 1e-10)
+    }
+
+    @Test
+    fun `rates at the near zero cutoff are linear but rates just outside compound`() {
+        for (rate in listOf(-0.0001, 0.0001)) {
+            assertEquals(25.0, advanceBalance(0.0, 50.0, 0.5, rate), 0.0)
+        }
+        for (rate in listOf(-0.0001001, 0.0001001)) {
+            val expected = 50.0 * (sqrt(1.0 + rate) - 1.0) / rate
+            assertEquals(expected, advanceBalance(0.0, 50.0, 0.5, rate), 1e-9)
+        }
+    }
+
+    @Test
+    fun `temporary expenses and deferred savings change cash flow at their fractional boundaries`() {
+        val params = ProjectionParams(
+            currentAge = 35,
+            lifeExpectancy = 80,
+            startCapital = -100.0,
+            annualCashFlow = -40.0,
+            annualExpenses = 150.0,
+            realReturnRate = 0.25,
+            temporaryExpenses = listOf(TemporaryExpense(20.0, 1.5), TemporaryExpense(30.0, 0.5)),
+            deferredAnnualExpenseReduction = 90.0,
+            deferredStartYears = 1.0
+        )
+        val engine = ProjectionEngine(params)
+        for ((year, expected) in listOf(0.0 to -100.0, 0.5 to -120.0, 1.0 to -125.0, 1.5 to -85.0, 2.35 to 0.0)) {
+            assertEquals("year=$year", expected, engine.accumulatedCapitalAt(year), 1e-10)
+        }
+        assertEquals(100.0 * (sqrt(1.25) - 1.0) / 0.25, engine.accumulatedCapitalAt(2.85), 1e-10)
+        assertEquals(0.0, engine.buildTrajectory().first().accumulatedCapital, 0.0)
+    }
+
+    @Test
+    fun `zero required capital does not reach FIRE now while in debt`() {
+        val engine = ProjectionEngine(ProjectionParams(
+            currentAge = 35,
+            lifeExpectancy = 80,
+            startCapital = -100.0,
+            annualCashFlow = 50.0,
+            annualExpenses = 0.0,
+            realReturnRate = 0.1
+        ))
+        assertEquals(ProjectionEngine.RetirementResult(2.0, FireStatus.REACHABLE), engine.findYearsToRetirement())
+    }
 
     @Test
     fun `projection rate and tax clamps use shared named limits`() {

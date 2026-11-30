@@ -7,6 +7,9 @@ import com.example.data.model.TrajectoryPoint
 import java.time.LocalDate
 import kotlin.math.abs
 import kotlin.math.ceil
+import kotlin.math.exp
+import kotlin.math.expm1
+import kotlin.math.ln1p
 import kotlin.math.pow
 
 data class ProjectionParams(
@@ -25,11 +28,14 @@ data class ProjectionParams(
     val isAgeValid: Boolean = true
 ) {
     companion object {
-        // Капитал FIRE = ликвидные + финансовые; имущество не учитывается; долги вычитаются только в части, не покрытой имуществом (покрытые имуществом долги обслуживаются через расходы)
-        fun fireStartCapital(input: FinancialInputData): Double {
-            return maxOf(0.0, FinancialMetricEvaluator.fidelityCapital(
-                input.liquidAssets, input.financialAssets, input.propertyAssets, input.liabilities
-            ))
+        internal fun fireStartCapital(input: FinancialInputData, uncoveredScenarioDebt: Double = 0.0): Double {
+            require(uncoveredScenarioDebt >= 0.0 && uncoveredScenarioDebt <= input.liabilities) {
+                "Uncovered scenario debt must be between zero and total liabilities"
+            }
+            // Имуществом условно покрываются только исходные обязательства.
+            val originalDebt = input.liabilities - uncoveredScenarioDebt
+            return input.liquidAssets + input.financialAssets -
+                maxOf(0.0, originalDebt - input.propertyAssets) - uncoveredScenarioDebt
         }
 
         fun from(
@@ -38,12 +44,13 @@ data class ProjectionParams(
             deferredAnnualExpenseReduction: Double = 0.0,
             deferredStartYears: Double = 18.0,
             extraMonthlyCashFlow: Double = 0.0,
-            today: LocalDate = LocalDate.now()
+            today: LocalDate = LocalDate.now(),
+            uncoveredScenarioDebt: Double = 0.0
         ): ProjectionParams {
             val computedAge = FinanceCalculator.calculateAge(input.birthDate, today)
             val isAgeValid = computedAge != null
             val currentAge = computedAge ?: 0
-            val startCapital = fireStartCapital(input)
+            val startCapital = fireStartCapital(input, uncoveredScenarioDebt)
             val cashFlow = input.monthlyIncome - input.monthlyExpenses + extraMonthlyCashFlow
             val realReturnPercent = FinanceCalculator.calculateRealReturnPercent(
                 input.nominalReturnPercent,
@@ -75,6 +82,37 @@ internal data class TaxInfo(
     val factor: Double
 )
 
+internal fun advanceBalance(balance: Double, annualCashFlow: Double, dt: Double, r: Double): Double {
+    if (dt == 0.0) return balance
+    if (abs(r) <= 0.0001 || (balance <= 0.0 && annualCashFlow <= 0.0)) {
+        return balance + annualCashFlow * dt
+    }
+
+    val logGrowth = ln1p(r)
+    fun investedBalance(initialBalance: Double, years: Double): Double {
+        val growth = logGrowth * years
+        return initialBalance * exp(growth) + annualCashFlow * expm1(growth) / r
+    }
+
+    if (balance < 0.0) {
+        val yearsToZero = -balance / annualCashFlow
+        if (dt < yearsToZero) return balance + annualCashFlow * dt
+        return investedBalance(0.0, dt - yearsToZero)
+    }
+
+    val endBalance = investedBalance(balance, dt)
+    if (annualCashFlow >= 0.0 || endBalance >= 0.0) return endBalance
+
+    // При постоянном потоке капитал исчерпывается один раз, дальше долг меняется линейно.
+    var low = 0.0
+    var high = dt
+    repeat(60) {
+        val mid = (low + high) / 2.0
+        if (investedBalance(balance, mid) > 0.0) low = mid else high = mid
+    }
+    return annualCashFlow * (dt - high)
+}
+
 class ProjectionEngine(val params: ProjectionParams) {
 
     data class RetirementResult(val years: Double, val status: FireStatus)
@@ -86,6 +124,8 @@ class ProjectionEngine(val params: ProjectionParams) {
     val ongoingAnnualCashFlow: Double = params.annualCashFlow + effectiveTemp
     val deferredReduction: Double = params.deferredAnnualExpenseReduction.coerceAtMost(ongoingAnnualExpenses)
     val deferredStartYears: Double = params.deferredStartYears
+    private val cashFlowBoundaries = (params.temporaryExpenses.map { it.durationYears } + deferredStartYears)
+        .filter { it > 0.0 }.distinct().sorted()
 
     internal fun taxInfo(t: Double): TaxInfo = taxInfo(t, retirementPresentValue(t))
 
@@ -152,50 +192,26 @@ class ProjectionEngine(val params: ProjectionParams) {
     }
 
     fun accumulatedCapitalAt(t: Double): Double {
-        val baseAcc = if (abs(r) > 0.0001) {
-            params.startCapital * (1.0 + r).pow(t) + ongoingAnnualCashFlow * ((1.0 + r).pow(t) - 1.0) / r
-        } else {
-            params.startCapital + ongoingAnnualCashFlow * t
+        if (t == 0.0) return params.startCapital
+        var balance = params.startCapital
+        var start = 0.0
+        for (boundary in cashFlowBoundaries) {
+            if (boundary >= t) break
+            balance = advanceBalance(balance, annualCashFlowAt(start), boundary - start, r)
+            start = boundary
         }
-        val extraAccFromR = if (t > deferredStartYears && deferredReduction > 0.0) {
-            val dt = t - deferredStartYears
-            if (abs(r) > 0.0001) {
-                deferredReduction * ((1.0 + r).pow(dt) - 1.0) / r
-            } else {
-                deferredReduction * dt
-            }
-        } else 0.0
-
-        var tempCost = 0.0
-        for (temp in params.temporaryExpenses) {
-            val tau = minOf(t, temp.durationYears)
-            if (tau > 0.0) {
-                val fvAtTau = if (abs(r) > 0.0001) {
-                    temp.annualAmount * ((1.0 + r).pow(tau) - 1.0) / r
-                } else {
-                    temp.annualAmount * tau
-                }
-                val compoundedToT = if (abs(r) > 0.0001) {
-                    fvAtTau * (1.0 + r).pow(t - tau)
-                } else {
-                    fvAtTau
-                }
-                tempCost += compoundedToT
-            }
-        }
-
-        return baseAcc + extraAccFromR - tempCost
+        return advanceBalance(balance, annualCashFlowAt(start), t - start, r)
     }
 
-    /**
-     * Разность D(t) = accumulatedCapitalAt(t) - requiredCapitalAt(t) удовлетворяет
-     * соотношению D'(t) = r * D(t) + доход, поэтому монотонна и имеет не более одного нуля.
-     * Значит, проверка в lastCheckYear эквивалентна условию «FIRE достижим»,
-     * а бисекция находит единственный корень.
-     * Условия: постоянные r и доход, налоговый коэффициент меняется медленно.
-     * Если появятся переменная доходность или доход, заменить на сеточный поиск
-     * первого пересечения.
-     */
+    private fun annualCashFlowAt(t: Double): Double {
+        val temporaryExpenses = params.temporaryExpenses.sumOf {
+            if (t < it.durationYears) it.annualAmount else 0.0
+        }
+        val reduction = if (t >= deferredStartYears) deferredReduction else 0.0
+        return ongoingAnnualCashFlow - temporaryExpenses + reduction
+    }
+
+    // До перехода на поиск по сетке сохраняется проверка последней точки с бисекцией.
     fun findYearsToRetirement(): RetirementResult {
         if (!params.isAgeValid) return RetirementResult(0.0, FireStatus.INVALID_AGE)
         if (params.lifeExpectancy <= params.currentAge) {
@@ -307,7 +323,7 @@ class ProjectionEngine(val params: ProjectionParams) {
                         }
                     }
                 }
-                val capCompounded = if (abs(r) > 0.0001) {
+                val capCompounded = if (capAtRetirement > 0.0 && abs(r) > 0.0001) {
                     capAtRetirement * (1.0 + r).pow(yearsSinceRetirement)
                 } else {
                     capAtRetirement

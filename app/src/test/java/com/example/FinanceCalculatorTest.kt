@@ -12,6 +12,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Ignore
 import org.junit.Test
@@ -458,7 +459,8 @@ class FinanceCalculatorTest {
             nominalReturnPercent = -5.0,
             inflationPercent = -2.0
         )
-        val metrics = FinanceCalculator.calculate(input)
+        assertThrows(IllegalArgumentException::class.java) { FinanceCalculator.calculate(input) }
+        val metrics = FinanceCalculator.calculate(input.copy(liabilities = 0.0))
 
         assertFalse(metrics.cashFlow.isNaN())
         assertFalse(metrics.savingsRate.isNaN())

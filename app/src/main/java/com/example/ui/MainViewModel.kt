@@ -475,7 +475,8 @@ class MainViewModel @JvmOverloads constructor(
             deferredAnnualExpenseReduction = deferredReductionAnnual,
             deferredStartYears = ScenarioConstants.CHILDREN_SELF_SUFFICIENT_YEARS,
             extraMonthlyCashFlow = sim.extraMonthlySavings,
-            today = today
+            today = today,
+            uncoveredScenarioDebt = uncoveredExpenseDebt
         )
         _simulatedMetrics.value = simCalc
         _simulatedTrajectory.value = FinanceCalculator.generateTrajectory(
@@ -485,7 +486,8 @@ class MainViewModel @JvmOverloads constructor(
             deferredAnnualExpenseReduction = deferredReductionAnnual,
             deferredStartYears = ScenarioConstants.CHILDREN_SELF_SUFFICIENT_YEARS,
             extraMonthlyCashFlow = sim.extraMonthlySavings,
-            today = today
+            today = today,
+            uncoveredScenarioDebt = uncoveredExpenseDebt
         )
     }
 

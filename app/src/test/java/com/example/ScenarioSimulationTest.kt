@@ -550,6 +550,38 @@ class ScenarioSimulationTest {
     }
 
     @Test
+    fun `uncovered one off expense delays FIRE and reduces the projected capital without changing base input`() {
+        val input = FinancialInputData.usAverageData().copy(
+            monthlyIncome = 40_000.0,
+            monthlyExpenses = 30_000.0,
+            birthDate = "1990-01-01",
+            lifeExpectancy = 80,
+            nominalReturnPercent = 0.0,
+            inflationPercent = 0.0
+        )
+        val viewModel = createViewModel(input)
+        val baseMetrics = viewModel.metrics.value
+
+        val metrics = simulate(viewModel, "large_expense")
+
+        assertEquals(0.0, metrics.emergencyFund, 0.0)
+        assertEquals(280_000.0, metrics.totalAssets, 0.0)
+        assertEquals(-45_000.0, metrics.netWorth, 0.0)
+        assertEquals(-45_000.0, metrics.fidelityCapital, 0.0)
+        assertEquals(FireStatus.REACHABLE, metrics.fireStatus)
+        assertEquals(33.31, metrics.yearsToRetirement, 0.0)
+        assertEquals(0.0, viewModel.simulatedTrajectory.value[1].accumulatedCapital, 0.0)
+        assertEquals(95_000.0, viewModel.simulatedTrajectory.value[2].accumulatedCapital, 0.0)
+        assertEquals(input, viewModel.inputData.value)
+        assertEquals(baseMetrics, viewModel.metrics.value)
+
+        val saleMetrics = simulate(viewModel, "pos_property_sale", "large_expense")
+        assertEquals(-45_000.0, saleMetrics.fidelityCapital, 0.0)
+        assertEquals(33.10, saleMetrics.yearsToRetirement, 0.0)
+        assertEquals(75_000.0, viewModel.simulatedTrajectory.value[1].accumulatedCapital, 0.0)
+    }
+
+    @Test
     fun testJobLossUsesRaisedIncomeAcrossLiquidFinancialAndUncoveredDebtBoundaries() {
         val viewModel = createViewModel()
         for ((liquid, financial) in listOf(
