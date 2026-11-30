@@ -119,7 +119,11 @@ class ProjectionEngine(val params: ProjectionParams) {
 
     val maxYears: Double = (params.lifeExpectancy - params.currentAge).toDouble().coerceAtLeast(0.0)
     val r: Double = params.realReturnRate.coerceAtLeast(FinancialInputLimits.MIN_REAL_RETURN_RATE)
-    private val effectiveTemp: Double = minOf(params.temporaryExpenses.sumOf { it.annualAmount }, params.annualExpenses)
+    // Платёж нулевой (и отрицательной) длительности не действует ни на одном интервале.
+    private val effectiveTemp: Double = minOf(
+        params.temporaryExpenses.filter { it.durationYears > 0.0 }.sumOf { it.annualAmount },
+        params.annualExpenses
+    )
     val ongoingAnnualExpenses: Double = (params.annualExpenses - effectiveTemp).coerceAtLeast(0.0)
     val ongoingAnnualCashFlow: Double = params.annualCashFlow + effectiveTemp
     val deferredReduction: Double = params.deferredAnnualExpenseReduction.coerceAtMost(ongoingAnnualExpenses)
