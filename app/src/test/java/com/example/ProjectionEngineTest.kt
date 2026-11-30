@@ -12,6 +12,7 @@ import kotlin.math.ln
 import kotlin.math.sqrt
 import kotlin.random.Random
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -84,8 +85,123 @@ class ProjectionEngineTest {
             annualExpenses = 0.0,
             realReturnRate = 0.1
         ))
-        assertEquals(ProjectionEngine.RetirementResult(2.0, FireStatus.REACHABLE), engine.findYearsToRetirement())
+        val result = engine.findYearsToRetirement()
+        assertEquals(ProjectionEngine.RetirementResult(2.0, FireStatus.REACHABLE), result)
+        assertTrue(engine.isFireFeasibleAt(2.0))
+        assertFalse(engine.isFireFeasibleAt(1.99))
     }
+
+    @Test
+    fun `grid search matches independent node reference for zero and negative returns`() {
+        data class Case(val rate: Double, val income: Double, val expenses: Double)
+        val cases = listOf(
+            Case(0.0, 600_000.0, 600_000.0),
+            Case(-0.04, 600_000.0, 600_000.0),
+            Case(0.05, 0.0, 600_000.0),
+            Case(0.0, 0.0, 600_000.0),
+            Case(FinancialInputLimits.MIN_REAL_RETURN_RATE, 100_000.0, 600_000.0)
+        )
+        for (case in cases) {
+            val engine = ProjectionEngine(ProjectionParams(
+                currentAge = 35,
+                lifeExpectancy = 80,
+                startCapital = 500_000.0,
+                annualCashFlow = case.income - case.expenses,
+                annualExpenses = case.expenses,
+                realReturnRate = case.rate,
+                capitalGainsTaxPercent = 20.0
+            ))
+            val reference = referenceFirstFeasibleNode(engine)
+            val result = engine.findYearsToRetirement()
+
+            assertEquals(case.toString(), reference ?: engine.maxYears, result.years, 0.0)
+            when (reference) {
+                0.0 -> assertEquals(case.toString(), FireStatus.REACHED_NOW, result.status)
+                null -> assertEquals(case.toString(), FireStatus.UNREACHABLE, result.status)
+                else -> {
+                    assertEquals(case.toString(), FireStatus.REACHABLE, result.status)
+                    assertTrue(case.toString(), engine.isFireFeasibleAt(reference))
+                    val precedingNode = (Math.round(reference * 100) - 1) / 100.0
+                    assertFalse(case.toString(), engine.isFireFeasibleAt(precedingNode))
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `search finds an early feasible node even when the last node fails`() {
+        val engine = ProjectionEngine(ProjectionParams(
+            currentAge = 40,
+            lifeExpectancy = 60,
+            startCapital = 1887.0,
+            annualCashFlow = -152.0,
+            annualExpenses = 100.0,
+            realReturnRate = 0.05,
+            capitalGainsTaxPercent = 100.0
+        ))
+
+        assertFalse(engine.isFireFeasibleAt(19.99))
+        assertFalse(engine.isFireFeasibleAt(2.85))
+        assertTrue(engine.isFireFeasibleAt(2.86))
+        assertEquals(2.86, referenceFirstFeasibleNode(engine)!!, 0.0)
+        assertEquals(
+            ProjectionEngine.RetirementResult(2.86, FireStatus.REACHABLE),
+            engine.findYearsToRetirement()
+        )
+    }
+
+    @Test
+    fun `search excludes the end of horizon even though it becomes feasible there`() {
+        val engine = ProjectionEngine(ProjectionParams(
+            currentAge = 40,
+            lifeExpectancy = 60,
+            startCapital = 0.0,
+            annualCashFlow = 0.0,
+            annualExpenses = 100.0,
+            realReturnRate = 0.0
+        ))
+
+        // В самом конце горизонта не остаётся лет пенсии, поэтому требуемый капитал равен нулю.
+        assertTrue(engine.isFireFeasibleAt(engine.maxYears))
+        val result = engine.findYearsToRetirement()
+        assertEquals(FireStatus.UNREACHABLE, result.status)
+        assertEquals(engine.maxYears, result.years, 0.0)
+    }
+
+    @Test
+    fun `unreachable profile scans the maximum supported horizon`() {
+        val engine = ProjectionEngine(ProjectionParams(
+            currentAge = 0,
+            lifeExpectancy = 120,
+            startCapital = 100.0,
+            annualCashFlow = 0.0,
+            annualExpenses = 1_000_000_000.0,
+            realReturnRate = 0.04878048780487805,
+            temporaryExpenses = listOf(TemporaryExpense(1.0, 12.0)),
+            deferredAnnualExpenseReduction = 5.0,
+            deferredStartYears = 60.0,
+            capitalGainsTaxPercent = 20.0
+        ))
+
+        val startedAt = System.nanoTime()
+        val result = engine.findYearsToRetirement()
+        val elapsedMillis = (System.nanoTime() - startedAt) / 1_000_000.0
+        val scannedNodes = engine.maxYears.toInt() * 100
+        println("FIRE full grid scan: nodes=$scannedNodes, elapsedMillis=$elapsedMillis")
+
+        assertEquals(FireStatus.UNREACHABLE, result.status)
+        assertEquals(engine.maxYears, result.years, 0.0)
+        assertEquals(12_000, scannedNodes)
+    }
+
+    private fun referenceFirstFeasibleNode(engine: ProjectionEngine): Double? =
+        generateSequence(0) { it + 1 }
+            .map { it / 100.0 }
+            .takeWhile { it < engine.maxYears }
+            .firstOrNull { t ->
+                val balance = engine.accumulatedCapitalAt(t)
+                balance >= 0.0 && balance >= engine.requiredCapitalAt(t)
+            }
 
     @Test
     fun `projection rate and tax clamps use shared named limits`() {
@@ -486,18 +602,11 @@ class ProjectionEngineTest {
         assertEquals(FireStatus.REACHABLE, res.status)
         assertTrue("years must be positive", res.years > 0.0)
 
-        val lastCheckYear = (engine.maxYears - 0.01).coerceAtLeast(0.0)
-        val stepCount = (lastCheckYear * 100.0 + 1e-6).toInt()
-        var bruteForceT: Double? = null
-        for (i in 0..stepCount) {
-            val t = i / 100.0
-            if (engine.accumulatedCapitalAt(t) >= engine.requiredCapitalAt(t)) {
-                bruteForceT = t
-                break
-            }
-        }
+        val bruteForceT = referenceFirstFeasibleNode(engine)
         assertTrue("Brute force must find crossing", bruteForceT != null)
-        assertEquals(bruteForceT!!, res.years, 0.02)
+        assertEquals(bruteForceT!!, res.years, 0.0)
+        val precedingNode = (Math.round(bruteForceT * 100) - 1) / 100.0
+        assertFalse(engine.isFireFeasibleAt(precedingNode))
     }
 
     @Test
@@ -562,32 +671,32 @@ class ProjectionEngineTest {
             val engine = ProjectionEngine(params)
             val result = engine.findYearsToRetirement()
 
-            val lastCheckYear = (engine.maxYears - 0.01).coerceAtLeast(0.0)
-            val stepCount = (lastCheckYear * 100.0 + 1e-6).toInt()
-            var bruteForceT: Double? = null
-            for (step in 0..stepCount) {
-                val t = step / 100.0
-                if (engine.accumulatedCapitalAt(t) >= engine.requiredCapitalAt(t)) {
-                    bruteForceT = t
-                    break
-                }
-            }
+            val bruteForceT = referenceFirstFeasibleNode(engine)
 
             if (bruteForceT != null) {
-                assertTrue(
-                    "Profile $iteration: Expected REACHABLE or REACHED_NOW when brute force found $bruteForceT, got ${result.status}",
-                    result.status == FireStatus.REACHABLE || result.status == FireStatus.REACHED_NOW
+                val expectedStatus = if (bruteForceT == 0.0) FireStatus.REACHED_NOW else FireStatus.REACHABLE
+                assertEquals(
+                    "Profile $iteration: brute force found first node $bruteForceT",
+                    expectedStatus,
+                    result.status
                 )
-                val diff = abs(result.years - bruteForceT)
-                assertTrue(
-                    "Profile $iteration: Engine years ${result.years} vs brute force $bruteForceT, diff $diff",
-                    diff <= 0.02
+                assertEquals(
+                    "Profile $iteration: engine years ${result.years} vs brute force $bruteForceT",
+                    bruteForceT,
+                    result.years,
+                    0.0
                 )
             } else {
                 assertEquals(
                     "Profile $iteration: UNREACHABLE only if brute force found no crossing",
                     FireStatus.UNREACHABLE,
                     result.status
+                )
+                assertEquals(
+                    "Profile $iteration: unreachable keeps the technical maxYears",
+                    engine.maxYears,
+                    result.years,
+                    0.0
                 )
             }
         }

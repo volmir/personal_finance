@@ -6,7 +6,6 @@ import com.example.data.model.FireStatus
 import com.example.data.model.TrajectoryPoint
 import java.time.LocalDate
 import kotlin.math.abs
-import kotlin.math.ceil
 import kotlin.math.exp
 import kotlin.math.expm1
 import kotlin.math.ln1p
@@ -215,39 +214,47 @@ class ProjectionEngine(val params: ProjectionParams) {
         return ongoingAnnualCashFlow - temporaryExpenses + reduction
     }
 
-    // До перехода на поиск по сетке сохраняется проверка последней точки с бисекцией.
+    /**
+     * Проверяет, что в момент [t] капитал неотрицателен и покрывает пенсионную цель.
+     */
+    fun isFireFeasibleAt(t: Double): Boolean {
+        val capital = accumulatedCapitalAt(t)
+        return capital >= 0.0 && capital >= requiredCapitalAt(t)
+    }
+
+    /**
+     * Ищет первый допустимый узел целочисленной сетки сотых года.
+     *
+     * Позиция FIRE кусочно-нелинейна: меняются знак капитала, временные расходы,
+     * отложенное снижение расходов и налоговый коэффициент. Поэтому проверка только
+     * последней точки и бисекция с предположением единственного корня могли пропустить
+     * раннее достижение. Округление срока вверх могло выбрать недопустимую точку. Здесь
+     * последовательно проверяются узлы `t = i / 100` от `0` до `H * 100 - 1`;
+     * сам конец горизонта исключён, так как при нём не остаётся лет пенсии и требуемый
+     * капитал вырождается в ноль. Возвращается первый узел, где одновременно
+     * `B >= 0` и `B >= requiredCapitalAt(t)`, без дополнительного округления.
+     *
+     * Точность результата — `0.01` года; пересечение, целиком лежащее между узлами,
+     * модель не гарантирует. Если допустимого узла нет, возвращается техническое
+     * значение `maxYears` со статусом [FireStatus.UNREACHABLE].
+     */
     fun findYearsToRetirement(): RetirementResult {
         if (!params.isAgeValid) return RetirementResult(0.0, FireStatus.INVALID_AGE)
         if (params.lifeExpectancy <= params.currentAge) {
             return RetirementResult(0.0, FireStatus.HORIZON_EXHAUSTED)
         }
-        if (accumulatedCapitalAt(0.0) >= requiredCapitalAt(0.0)) {
-            return RetirementResult(0.0, FireStatus.REACHED_NOW)
-        }
 
-        // At maxYears no retirement years remain and requiredCapitalAt() becomes 0,
-        // so check the last centiyear that still has a positive retirement horizon.
-        val lastCheckYear = (maxYears - 0.01).coerceAtLeast(0.0)
-        if (accumulatedCapitalAt(lastCheckYear) < requiredCapitalAt(lastCheckYear)) {
-            return RetirementResult(maxYears, FireStatus.UNREACHABLE)
-        }
-
-        var low = 0.0
-        var high = lastCheckYear
-
-        for (i in 0 until 60) {
-            val mid = (low + high) / 2.0
-            val acc = accumulatedCapitalAt(mid)
-            val req = requiredCapitalAt(mid)
-            if (acc >= req) {
-                high = mid
-            } else {
-                low = mid
+        val nodeCount = maxYears.toInt() * 100
+        for (index in 0 until nodeCount) {
+            val years = index / 100.0
+            if (isFireFeasibleAt(years)) {
+                return RetirementResult(
+                    years,
+                    if (index == 0) FireStatus.REACHED_NOW else FireStatus.REACHABLE
+                )
             }
         }
-
-        val roundedYears = (ceil(high * 100.0 - 1e-10) / 100.0).coerceAtMost(maxYears)
-        return RetirementResult(roundedYears, FireStatus.REACHABLE)
+        return RetirementResult(maxYears, FireStatus.UNREACHABLE)
     }
 
     fun buildTrajectory(

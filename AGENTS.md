@@ -64,7 +64,7 @@ Source root: `app/src/main/java/com/example/`
 | `domain/model/FinancialAssessment.kt` | `FinancialAssessmentId`, `FinancialAssessmentGroup`, `FinancialAssessmentResult` |
 | `domain/FinancialAssessmentCalculator.kt` / `FinancialAssessmentSummaryGenerator.kt` | Component scoring and aggregation / localized qualitative summary |
 | `domain/FinancialMetricEvaluator.kt` | **Only place for thresholds** and status/score tiers of every metric |
-| `domain/ProjectionEngine.kt` | FIRE math: accumulation, required capital, tax factor, bisection for years to retirement, trajectory |
+| `domain/ProjectionEngine.kt` | FIRE math: accumulation, required capital, tax factor, first feasible centiyear, trajectory |
 | `domain/ScenarioConstants.kt` | Scenario constants and shared scenario amount calculations |
 | `domain/SimulatorScaleCalculator.kt` | Slider ranges and steps for the FIRE simulator |
 | `domain/AuditorAnalysisGenerator.kt` | Audit texts grouped into positive / neutral / negative / unavailable, three base-data exports |

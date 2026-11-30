@@ -159,6 +159,40 @@ class FinanceCalculatorTest {
     }
 
     @Test
+    fun `standard profile searches the first feasible FIRE node for each debt level`() {
+        data class Case(val liabilities: Double, val years: Double, val status: FireStatus)
+        val today = LocalDate.of(2026, 11, 25)
+        val cases = listOf(
+            Case(0.0, 23.75, FireStatus.REACHABLE),
+            Case(180_000.0, 23.75, FireStatus.REACHABLE),
+            Case(280_000.0, 23.75, FireStatus.REACHABLE),
+            Case(335_000.0, 26.09, FireStatus.REACHABLE),
+            Case(400_000.0, 28.86, FireStatus.REACHABLE),
+            Case(500_000.0, 32.71, FireStatus.REACHABLE),
+            Case(1_000_000.0, 44.0, FireStatus.UNREACHABLE),
+            Case(2_000_000.0, 44.0, FireStatus.UNREACHABLE)
+        )
+
+        for (case in cases) {
+            val input = FinancialInputData.usAverageData().copy(liabilities = case.liabilities)
+            val metrics = FinanceCalculator.calculate(input, today = today)
+            val engine = ProjectionEngine(ProjectionParams.from(input, today = today))
+            val label = "liabilities=${case.liabilities}"
+
+            assertEquals(label, case.status, metrics.fireStatus)
+            assertEquals(label, case.years, metrics.yearsToRetirement, 0.000001)
+            if (case.status == FireStatus.REACHABLE) {
+                assertTrue(label, engine.isFireFeasibleAt(case.years))
+                assertFalse(label, engine.isFireFeasibleAt(case.years - 0.01))
+                assertTrue(label, metrics.retirementTargetCapital > 0.0)
+            } else {
+                // Технический maxYears и нулевая цель не должны выглядеть как реальная FIRE-дата.
+                assertEquals(label, 0.0, metrics.retirementTargetCapital, 0.0)
+            }
+        }
+    }
+
+    @Test
     fun `extra monthly cash flow increases savings and projection without changing income target`() {
         val input = FinancialInputData.usAverageData()
 

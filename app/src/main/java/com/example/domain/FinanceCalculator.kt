@@ -2,6 +2,7 @@ package com.example.domain
 
 import com.example.data.model.CalculatedMetrics
 import com.example.data.model.FinancialInputData
+import com.example.data.model.FireStatus
 import com.example.data.model.TrajectoryPoint
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -154,7 +155,12 @@ object FinanceCalculator {
 
         val retirementAge = if (isAgeValid) currentAge + yearsToRetire else 0.0
         val taxInfo = engine.taxInfo(yearsToRetire)
-        val targetRetirementCapital = if (isAgeValid) {
+        // Цель — реальный результат только для фактически достигнутого FIRE.
+        // Для UNREACHABLE технический maxYears и недоступные статусы не должны
+        // выглядеть как рассчитанная пенсионная цель.
+        val hasReachedFire = retirementResult.status == FireStatus.REACHED_NOW ||
+            retirementResult.status == FireStatus.REACHABLE
+        val targetRetirementCapital = if (hasReachedFire) {
             engine.requiredCapitalAt(yearsToRetire, fixedTaxFactor = taxInfo.factor)
         } else 0.0
 
