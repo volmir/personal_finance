@@ -614,7 +614,7 @@ val StringsEs: AppStrings = object : AppStrings {
 
     // Score & Safety Months formats
     override val safetyMonthsValueFormat: String = "%1${'$'}s meses"
-    override val shareScoreReportTemplate: String = "📊 Informe Financiero & Auditoría de Capital:\n• Puntuación global: %1${'$'}s\n%12${'$'}s\n• Tasa de ahorro: %2${'$'}s (%3${'$'}s)\n• Colchón de seguridad: %4${'$'}s (%5${'$'}s meses)\n• Ratio de endeudamiento: %6${'$'}s (%7${'$'}s)\n• Libertad financiera (CFS): %8${'$'}s (%9${'$'}s)\n• Plazo para la jubilación (FIRE): %10${'$'}s años (a los %11${'$'}s)\n"
+    override val shareScoreReportTitle: String = "📊 Informe Financiero & Auditoría de Capital:"
 
     // CFS Stage descriptions
     override val cfsStageDebt: (String) -> String = { debt -> "CFS < $debt — Te encuentras en deuda neta" }
@@ -710,8 +710,9 @@ val StringsEs: AppStrings = object : AppStrings {
     override val exportSection2Title: String = "2. Métricas calculadas:"
     override val exportCashFlowLine: String = "• Cash Flow: %1${'$'}s/mes"
     override val exportSavingsRateLine: String = "• Tasa de ahorro: %1${'$'}s"
-    override val exportEmergencyFundLine: String = "• Fondo de emergencia: %1${'$'}s (%2${'$'}s meses)"
+    override val exportEmergencyFundLine: String = "• Fondo de emergencia: %1${'$'}s (%2${'$'}s)"
     override val exportDebtRatioLine: String = "• Ratio de endeudamiento: %1${'$'}s"
+    override val exportDebtWithoutAssets: String = "Deudas sin activos"
     override val exportNetWorthLine: String = "• Patrimonio neto: %1${'$'}s"
     override val exportRealReturnLine: String = "• Rentabilidad real: %1${'$'}s"
     override val exportEffectiveTaxLine: String = "• Tipo impositivo efectivo al reembolsar: %1${'$'}s"
@@ -726,7 +727,7 @@ val StringsEs: AppStrings = object : AppStrings {
     override val exportSection4Title: String = "4. Independencia Financiera, FIRE:"
     override val exportCfsLine: String = "• CFS: %1${'$'}s (%2${'$'}s)"
     override val exportFireTargetCapitalLine: String = "• Capital objetivo FIRE: %1${'$'}s"
-    override val exportFireTimeToRetirementLine: String = "• Plazo hasta la jubilación: %1${'$'}s años (a los %2${'$'}s)"
+    override val exportFireTimeToRetirementLine: String = "• Plazo hasta la jubilación: %1${'$'}s"
     override val exportFidelityLine: String = "• Referencia Fidelity: %1${'$'}s (%2${'$'}sx ingresos anuales) — %3${'$'}s del objetivo"
 
     // Financial Assessment Summary (FA-05)

@@ -1,5 +1,6 @@
 package com.example
 
+import android.app.Application
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
@@ -31,7 +32,9 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.text.TextLayoutResult
@@ -42,6 +45,9 @@ import com.example.domain.AuditIndicatorAnalysis
 import com.example.domain.AuditorAnalysisGenerator
 import com.example.domain.FinanceCalculator
 import com.example.domain.model.AuditIndicatorStatus
+import com.example.ui.AppTab
+import com.example.ui.FinanceApp
+import com.example.ui.MainViewModel
 import com.example.ui.screens.AuditOpinionIndicatorItem
 import com.example.ui.screens.AuditScoreScreen
 import com.example.domain.FinancialAssessmentSummaryGenerator
@@ -594,9 +600,16 @@ class AuditScoreScreenRobolectricTest {
     }
 
     @Test
-    fun `financial score header keeps its share icon and gains no score export`() {
-        val input = FinancialInputData.defaultData()
-        val metrics = FinanceCalculator.calculate(input, today = LocalDate.of(2025, 1, 1))
+    fun `export buttons retain their locations and share base data during FIRE simulation`() {
+        val application = ApplicationProvider.getApplicationContext<Application>()
+        val viewModel = MainViewModel(application, LocalDate.of(2025, 1, 1))
+        viewModel.dismissSampleDataNotice()
+        viewModel.selectTab(AppTab.SCORES)
+        val input = viewModel.inputData.value
+        val metrics = viewModel.metrics.value
+        viewModel.updateSimulation(extraSavings = 0.0, realReturnDelta = 1.0, expReduction = 0.0)
+        assertTrue(viewModel.fireSimulation.value.isSimulating)
+        assertNotEquals(metrics.realReturnPercent, viewModel.simulatedMetrics.value.realReturnPercent)
         val startedIntents = mutableListOf<Intent>()
         val recordingContext = object : ContextWrapper(ApplicationProvider.getApplicationContext<Context>()) {
             override fun startActivity(intent: Intent) {
@@ -606,12 +619,8 @@ class AuditScoreScreenRobolectricTest {
 
         composeRule.setContent {
             MaterialTheme {
-                CompositionLocalProvider(
-                    LocalAppLanguage provides AppLanguage.RU,
-                    LocalAppStrings provides StringsRu,
-                    LocalContext provides recordingContext
-                ) {
-                    AuditScoreScreen(inputData = input, metrics = metrics)
+                CompositionLocalProvider(LocalContext provides recordingContext) {
+                    FinanceApp(viewModel)
                 }
             }
         }
@@ -658,7 +667,40 @@ class AuditScoreScreenRobolectricTest {
         assertEquals(expectedReport, actualReport)
         assertEquals(statusDesc, actualReport.lines()[2])
         assertEquals(1, actualReport.windowed(statusDesc.length).count { it == statusDesc })
-        assertTrue(actualReport.lines()[3].startsWith("• Норма сбережений:"))
+        assertTrue(actualReport.lines()[3].startsWith("• Денежный поток —"))
+        val total = Formatters.formatScore(requireNotNull(metrics.scores.totalScore), AppLanguage.RU)
+        composeRule.onNodeWithText(StringsRu.scoresTotalResult(total)).assertExists()
+
+        composeRule.onNode(hasScrollAction())
+            .performScrollToNode(hasTestTag("export_auditor_opinion_button"))
+        composeRule.onNodeWithTag("export_auditor_opinion_button")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .performClick()
+        val opinionChooser = composeRule.runOnIdle { startedIntents[1] }
+        assertEquals(Intent.ACTION_CHOOSER, opinionChooser.action)
+        assertEquals(StringsRu.shareAuditorOpinionChooser, opinionChooser.getStringExtra(Intent.EXTRA_TITLE))
+        val opinionIntent = requireNotNull(opinionChooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT))
+        assertEquals(Intent.ACTION_SEND, opinionIntent.action)
+        assertEquals("text/plain", opinionIntent.type)
+        val expectedOpinion = AuditorAnalysisGenerator.generate(input, metrics, AppLanguage.RU)
+            .toFormattedShareText(input, metrics, AppLanguage.RU)
+        assertEquals(expectedOpinion, opinionIntent.getStringExtra(Intent.EXTRA_TEXT))
+
+        composeRule.onNodeWithTag("nav_item_metrics").performClick()
+        composeRule.onNode(hasScrollAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+            .performScrollToNode(hasTestTag("export_button"))
+        composeRule.onNodeWithTag("export_button").assertIsDisplayed().performClick()
+        val resultsChooser = composeRule.runOnIdle { startedIntents[2] }
+        assertEquals(Intent.ACTION_CHOOSER, resultsChooser.action)
+        assertEquals(StringsRu.exportChooserTitle, resultsChooser.getStringExtra(Intent.EXTRA_TITLE))
+        val resultsIntent = requireNotNull(resultsChooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT))
+        assertEquals(Intent.ACTION_SEND, resultsIntent.action)
+        assertEquals("text/plain", resultsIntent.type)
+        assertEquals(
+            AuditorAnalysisGenerator.generateExportSummary(input, metrics, AppLanguage.RU),
+            resultsIntent.getStringExtra(Intent.EXTRA_TEXT)
+        )
     }
 
     @Test

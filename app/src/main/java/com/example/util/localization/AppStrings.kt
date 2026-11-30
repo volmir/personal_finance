@@ -1,6 +1,7 @@
 package com.example.util.localization
 
 import androidx.compose.runtime.compositionLocalOf
+import com.example.domain.model.FinancialAssessmentId
 import com.example.util.Formatters
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
@@ -227,6 +228,17 @@ interface AppStrings {
     val auditorOpinionSubtitle: (count: Int) -> String
     val auditAssessmentCoverage: (coverage: Int) -> String
     val assessmentMethodologyTitle: String
+    fun assessmentIndicatorTitle(id: FinancialAssessmentId): String = when (id) {
+        FinancialAssessmentId.CASH_FLOW -> auditCashFlowTitle
+        FinancialAssessmentId.SAVINGS_RATE -> auditSavingsRateTitle
+        FinancialAssessmentId.EMERGENCY_FUND -> auditEmergencyFundTitle
+        FinancialAssessmentId.SAFETY_MONTHS -> auditSafetyMonthsTitle
+        FinancialAssessmentId.DEBT_RATIO -> auditDebtRatioTitle
+        FinancialAssessmentId.NET_WORTH -> auditNetWorthTitle
+        FinancialAssessmentId.FIDELITY -> auditFidelityTitle
+        FinancialAssessmentId.CFS -> auditCfsTitle
+        FinancialAssessmentId.REAL_RETURN -> auditRealReturnTitle
+    }
     val assessmentGroupBudget: String
     val assessmentGroupReserve: String
     val assessmentGroupDebt: String
@@ -460,7 +472,7 @@ interface AppStrings {
 
     // Score & Safety Months formats
     val safetyMonthsValueFormat: String
-    val shareScoreReportTemplate: String
+    val shareScoreReportTitle: String
 
     // CFS Stage descriptions
     val cfsStageDebt: (debt: String) -> String
@@ -558,6 +570,7 @@ interface AppStrings {
     val exportSavingsRateLine: String
     val exportEmergencyFundLine: String
     val exportDebtRatioLine: String
+    val exportDebtWithoutAssets: String
     val exportNetWorthLine: String
     val exportRealReturnLine: String
     val exportEffectiveTaxLine: String

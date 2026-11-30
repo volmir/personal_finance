@@ -519,19 +519,8 @@ private fun AssessmentMethodology(expanded: Boolean, onToggle: () -> Unit) {
                         style = MaterialTheme.typography.labelLarge
                     )
                     for (id in FinancialAssessmentId.entries.filter { it.group == group }) {
-                        val name = when (id) {
-                            FinancialAssessmentId.CASH_FLOW -> strings.auditCashFlowTitle
-                            FinancialAssessmentId.SAVINGS_RATE -> strings.auditSavingsRateTitle
-                            FinancialAssessmentId.EMERGENCY_FUND -> strings.auditEmergencyFundTitle
-                            FinancialAssessmentId.SAFETY_MONTHS -> strings.auditSafetyMonthsTitle
-                            FinancialAssessmentId.DEBT_RATIO -> strings.auditDebtRatioTitle
-                            FinancialAssessmentId.NET_WORTH -> strings.auditNetWorthTitle
-                            FinancialAssessmentId.FIDELITY -> strings.auditFidelityTitle
-                            FinancialAssessmentId.CFS -> strings.auditCfsTitle
-                            FinancialAssessmentId.REAL_RETURN -> strings.auditRealReturnTitle
-                        }
                         Text(
-                            text = withWeight(name, id.weightPercent),
+                            text = withWeight(strings.assessmentIndicatorTitle(id), id.weightPercent),
                             style = MaterialTheme.typography.bodySmall
                         )
                     }

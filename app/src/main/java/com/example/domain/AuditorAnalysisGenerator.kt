@@ -2,10 +2,10 @@ package com.example.domain
 
 import com.example.data.model.CalculatedMetrics
 import com.example.data.model.FinancialInputData
+import com.example.data.model.FireStatus
 import com.example.domain.model.FinancialAssessmentComponent
 import com.example.domain.model.FinancialAssessmentId
 import com.example.domain.model.FinancialAssessmentId.*
-import com.example.domain.model.FinancialAssessmentResult
 import com.example.util.Formatters
 import com.example.util.localization.AppLanguage
 import com.example.util.localization.AppStrings
@@ -43,7 +43,11 @@ data class GroupedAuditOpinion(
         return buildString {
             appendLine(strings.auditShareHeaderTitle)
             appendLine("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
-            appendLine(FinancialAssessmentSummaryGenerator.generate(metrics.scores, inputData, metrics, lang).text)
+            val summary = FinancialAssessmentSummaryGenerator.generate(metrics.scores, inputData, metrics, lang)
+            appendLine(summary.text)
+            if (summary.isIncomplete && !summary.isAvailable) {
+                appendLine(strings.assessmentSummaryNoteIncomplete)
+            }
             appendLine(String.format(Locale.ROOT, strings.auditShareTotalCountLine, assessedCount))
             appendLine()
 
@@ -51,7 +55,7 @@ data class GroupedAuditOpinion(
             if (positive.isEmpty()) {
                 appendLine(strings.auditSharePositiveEmpty)
             } else {
-                positive.forEach { appendLine(it.text) }
+                positive.forEach { appendAuditIndicator(it, strings) }
             }
             appendLine()
 
@@ -59,7 +63,7 @@ data class GroupedAuditOpinion(
             if (neutral.isEmpty()) {
                 appendLine(strings.auditShareNeutralEmpty)
             } else {
-                neutral.forEach { appendLine(it.text) }
+                neutral.forEach { appendAuditIndicator(it, strings) }
             }
             appendLine()
 
@@ -67,21 +71,42 @@ data class GroupedAuditOpinion(
             if (negative.isEmpty()) {
                 appendLine(strings.auditShareNegativeEmpty)
             } else {
-                negative.forEach { appendLine(it.text) }
+                negative.forEach { appendAuditIndicator(it, strings) }
             }
             appendLine()
-            appendLine("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
-            appendLine(strings.auditShareGeneratedBy)
-            appendLine()
-            appendLine("📐 ${strings.fireAssumptionsTitle}")
-            appendLine(strings.fireAssumptionsBody(
-                Formatters.formatPercent(inputData.nominalReturnPercent, lang),
-                Formatters.formatPercent(inputData.inflationPercent, lang)
-            ))
-            appendLine()
-            appendLine(strings.auditShareDisclaimer)
+            if (unavailable.isNotEmpty()) {
+                appendLine(strings.auditUnavailableSection(unavailable.size))
+                unavailable.forEach {
+                    appendLine(it.title)
+                    appendAuditIndicator(it, strings)
+                }
+                appendLine()
+            }
+            appendExportFooter(inputData, lang, strings)
         }
     }
+}
+
+private fun StringBuilder.appendAuditIndicator(item: AuditIndicatorAnalysis, strings: AppStrings) {
+    appendLine(item.displayValue?.let { "$it · ${item.text}" } ?: item.text)
+    if (item.component.isForecastOnly) appendLine(strings.auditForecastOnly)
+}
+
+private fun StringBuilder.appendExportFooter(
+    inputData: FinancialInputData,
+    lang: AppLanguage,
+    strings: AppStrings
+) {
+    appendLine("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
+    appendLine(strings.auditShareGeneratedBy)
+    appendLine()
+    appendLine("📐 ${strings.fireAssumptionsTitle}")
+    appendLine(strings.fireAssumptionsBody(
+        Formatters.formatPercent(inputData.nominalReturnPercent, lang),
+        Formatters.formatPercent(inputData.inflationPercent, lang)
+    ))
+    appendLine()
+    appendLine(strings.auditShareDisclaimer)
 }
 
 object AuditorAnalysisGenerator {
@@ -459,38 +484,94 @@ object AuditorAnalysisGenerator {
         lang: AppLanguage
     ): String {
         val strings = getAppStrings(lang)
-        val scores = metrics.scores
-        val components = scores.components
-        val summary = FinancialAssessmentSummaryGenerator.generate(scores, inputData, metrics, lang)
-
-        fun componentScore(id: FinancialAssessmentId): String =
-            components.scoreOf(id)?.let { "$it/10" } ?: strings.scoreUnavailable
-
-        return String.format(
-            Locale.ROOT,
-            strings.shareScoreReportTemplate,
-            formatExportTotalScore(scores, lang, strings),
-            componentScore(FinancialAssessmentId.SAVINGS_RATE),
-            Formatters.formatPercent(metrics.savingsRate, lang),
-            componentScore(FinancialAssessmentId.SAFETY_MONTHS),
-            Formatters.formatRatio(metrics.safetyMonths, lang),
-            componentScore(FinancialAssessmentId.DEBT_RATIO),
-            Formatters.formatRatio(metrics.debtRatio, lang),
-            componentScore(FinancialAssessmentId.CFS),
-            Formatters.formatRatio(metrics.financialFreedomRatio, lang),
-            Formatters.formatFireYearsToRetirement(metrics.yearsToRetirement, metrics.fireStatus, lang),
-            Formatters.formatFireRetirementAge(metrics.retirementAge, metrics.fireStatus, lang),
-            summary.text
-        )
+        return buildString {
+            appendLine(strings.shareScoreReportTitle)
+            appendAssessment(inputData, metrics, lang, strings, includeValues = true)
+            appendLine()
+            appendLine(formatFireTimeLine(metrics, lang, strings))
+            appendLine()
+            appendExportFooter(inputData, lang, strings)
+        }
     }
 
-    private fun formatExportTotalScore(
-        scores: FinancialAssessmentResult,
+    private fun StringBuilder.appendAssessment(
+        inputData: FinancialInputData,
+        metrics: CalculatedMetrics,
+        lang: AppLanguage,
+        strings: AppStrings,
+        includeValues: Boolean
+    ) {
+        val scores = metrics.scores
+        val total = scores.totalScore?.let { strings.scoreSlashOutOfTen(Formatters.formatScore(it, lang)) }
+            ?: strings.scoreUnavailable
+        appendLine(String.format(Locale.ROOT, strings.exportScoreTotalLine, total))
+        appendLine(FinancialAssessmentSummaryGenerator.generate(scores, inputData, metrics, lang).text)
+        if (scores.isAvailable && scores.isIncomplete) {
+            appendLine(strings.auditAssessmentCoverage(scores.coveragePercent))
+        }
+        for (component in scores.components.components) {
+            val title = strings.assessmentIndicatorTitle(component.id)
+            val score = component.score?.let { strings.scoreSlashOutOfTen(it.toString()) }
+                ?: strings.scoreUnavailable
+            append("• $title — $score")
+            if (includeValues) {
+                append(" · ")
+                append(formatAssessmentValue(component, inputData, metrics, lang, strings))
+            }
+            if (component.isForecastOnly) {
+                append(" · ")
+                append(strings.auditForecastOnly)
+            }
+            appendLine()
+        }
+    }
+
+    private fun formatAssessmentValue(
+        component: FinancialAssessmentComponent,
+        inputData: FinancialInputData,
+        metrics: CalculatedMetrics,
         lang: AppLanguage,
         strings: AppStrings
-    ): String = scores.totalScore?.let {
-        "${Formatters.formatScore(it, lang)} ${strings.scoresGaugeOutOf(10)}"
-    } ?: strings.scoreUnavailable
+    ): String {
+        if (!component.isAvailable && component.id != EMERGENCY_FUND) return strings.metricUnavailableValue
+        val currency = inputData.currencySymbol
+        return when (component.id) {
+            CASH_FLOW -> Formatters.formatMoney(metrics.cashFlow, currency, lang)
+            SAVINGS_RATE -> Formatters.formatPercent(metrics.savingsRate, lang)
+            EMERGENCY_FUND -> Formatters.formatMoney(metrics.emergencyFund, currency, lang)
+            SAFETY_MONTHS -> formatSafetyMonths(metrics, lang, strings)
+            DEBT_RATIO -> formatDebtRatio(metrics, lang, strings)
+            NET_WORTH -> Formatters.formatMoney(metrics.netWorth, currency, lang)
+            FIDELITY -> Formatters.formatPercent(metrics.fidelityPercent, lang)
+            CFS -> Formatters.formatRatio(metrics.financialFreedomRatio, lang)
+            REAL_RETURN -> Formatters.formatPercent(metrics.realReturnPercent, lang)
+        }
+    }
+
+    private fun formatSafetyMonths(metrics: CalculatedMetrics, lang: AppLanguage, strings: AppStrings): String =
+        when {
+            metrics.annualExpenses == 0.0 -> strings.metricUnavailableWithoutExpenses
+            metrics.scores.components[SAFETY_MONTHS].isAvailable ->
+                String.format(Locale.ROOT, strings.safetyMonthsValueFormat, Formatters.formatRatio(metrics.safetyMonths, lang))
+            else -> strings.metricUnavailableValue
+        }
+
+    private fun formatDebtRatio(metrics: CalculatedMetrics, lang: AppLanguage, strings: AppStrings): String {
+        val ratio = Formatters.formatRatio(metrics.debtRatio, lang)
+        return if (metrics.debtRatio == Double.POSITIVE_INFINITY) "$ratio (${strings.exportDebtWithoutAssets})" else ratio
+    }
+
+    private fun formatFireTimeLine(metrics: CalculatedMetrics, lang: AppLanguage, strings: AppStrings): String {
+        val status = metrics.fireStatus
+        val years = Formatters.formatFireYearsToRetirement(metrics.yearsToRetirement, status, lang)
+        val duration = if (status == FireStatus.REACHABLE && !Formatters.isSubTenthPositiveYears(metrics.yearsToRetirement)) {
+            "$years ${strings.fireYearsSuffix(metrics.yearsToRetirement)}"
+        } else years
+        val time = if (status == FireStatus.REACHABLE || status == FireStatus.REACHED_NOW) {
+            "$duration · ${strings.fireRetirementAgeLabel} ${Formatters.formatFireRetirementAge(metrics.retirementAge, status, lang)}"
+        } else duration
+        return String.format(Locale.ROOT, strings.exportFireTimeToRetirementLine, time)
+    }
 
     /**
      * Экспорт в кратком текстовом виде 4 ключевых блоков:
@@ -506,14 +587,6 @@ object AuditorAnalysisGenerator {
     ): String {
         val currency = inputData.currencySymbol
         val strings = getAppStrings(lang)
-        val cfsDesc = FinanceCalculator.getCfsStageDescription(metrics.financialFreedomRatio, lang)
-        val scores = metrics.scores
-        val summary = FinancialAssessmentSummaryGenerator.generate(scores, inputData, metrics, lang)
-
-        fun componentScore(id: FinancialAssessmentId): String =
-            scores.components.scoreOf(id)?.let { strings.scoreSlashOutOfTen(it.toString()) }
-                ?: strings.scoreUnavailable
-
         return buildString {
             appendLine(strings.exportHeaderTitle)
             appendLine("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
@@ -531,45 +604,38 @@ object AuditorAnalysisGenerator {
             appendLine(strings.exportSection2Title)
             appendLine(String.format(Locale.ROOT, strings.exportCashFlowLine, Formatters.formatMoney(metrics.cashFlow, currency, lang)))
             appendLine(String.format(Locale.ROOT, strings.exportSavingsRateLine, Formatters.formatPercent(metrics.savingsRate, lang)))
-            appendLine(String.format(Locale.ROOT, strings.exportEmergencyFundLine, Formatters.formatMoney(metrics.emergencyFund, currency, lang), Formatters.formatRatio(metrics.safetyMonths, lang)))
-            appendLine(String.format(Locale.ROOT, strings.exportDebtRatioLine, Formatters.formatRatio(metrics.debtRatio, lang)))
+            appendLine(String.format(Locale.ROOT, strings.exportEmergencyFundLine, Formatters.formatMoney(metrics.emergencyFund, currency, lang), formatSafetyMonths(metrics, lang, strings)))
+            appendLine(String.format(Locale.ROOT, strings.exportDebtRatioLine, formatDebtRatio(metrics, lang, strings)))
             appendLine(String.format(Locale.ROOT, strings.exportNetWorthLine, Formatters.formatMoney(metrics.netWorth, currency, lang)))
             appendLine(String.format(Locale.ROOT, strings.exportRealReturnLine, Formatters.formatPercent(metrics.realReturnPercent, lang)))
             appendLine(String.format(Locale.ROOT, strings.exportEffectiveTaxLine, Formatters.formatPercent(metrics.effectiveCapitalGainsTaxRate, lang)))
             appendLine()
             appendLine(strings.exportSection3Title)
-            appendLine(String.format(Locale.ROOT, strings.exportScoreTotalLine, formatExportTotalScore(scores, lang, strings)))
-            appendLine(summary.text)
-            appendLine(String.format(Locale.ROOT, strings.exportScoreSavingsRateLine, componentScore(FinancialAssessmentId.SAVINGS_RATE)))
-            appendLine(String.format(Locale.ROOT, strings.exportScoreSafetyMonthsLine, componentScore(FinancialAssessmentId.SAFETY_MONTHS)))
-            appendLine(String.format(Locale.ROOT, strings.exportScoreDebtRatioLine, componentScore(FinancialAssessmentId.DEBT_RATIO)))
-            appendLine(String.format(Locale.ROOT, strings.exportScoreCfsLine, componentScore(FinancialAssessmentId.CFS)))
+            appendAssessment(inputData, metrics, lang, strings, includeValues = false)
             appendLine()
             appendLine(strings.exportSection4Title)
-            appendLine(String.format(Locale.ROOT, strings.exportCfsLine, Formatters.formatRatio(metrics.financialFreedomRatio, lang), cfsDesc))
+            val cfsAvailable = metrics.scores.components[CFS].isAvailable
+            val cfs = if (cfsAvailable) Formatters.formatRatio(metrics.financialFreedomRatio, lang) else strings.metricUnavailableValue
+            val cfsDesc = if (cfsAvailable) {
+                FinancialMetricEvaluator.getCfsStageDescription(metrics.financialFreedomRatio, lang)
+            } else if (metrics.annualExpenses == 0.0) strings.auditUnavailableExpenses else strings.auditUnavailableData
+            appendLine(String.format(Locale.ROOT, strings.exportCfsLine, cfs, cfsDesc))
             appendLine(String.format(Locale.ROOT, strings.exportFireTargetCapitalLine, Formatters.formatFireTargetCapital(metrics.retirementTargetCapital, currency, metrics.fireStatus, lang)))
-            appendLine(String.format(
-                Locale.ROOT,
-                strings.exportFireTimeToRetirementLine,
-                Formatters.formatFireYearsToRetirement(metrics.yearsToRetirement, metrics.fireStatus, lang),
-                Formatters.formatFireRetirementAge(metrics.retirementAge, metrics.fireStatus, lang)
-            ))
-            val fidelityValue = if (metrics.isFidelityAvailable) Formatters.formatPercent(metrics.fidelityPercent, lang) else strings.metricUnavailableValue
-            val fidelityCapital = if (metrics.isFidelityAvailable) Formatters.formatMoney(metrics.fidelityCapital, currency, lang) else strings.metricUnavailableValue
-            val fidelityTarget = if (metrics.isFidelityAvailable) Formatters.formatMoney(metrics.fidelityTarget, currency, lang) else strings.metricUnavailableValue
-            val fidelityTargetDisplay = if (metrics.isFidelityAvailable) strings.fidelityProgressRatioFormat(fidelityCapital, fidelityTarget) else strings.metricUnavailableValue
-            val fidelityMultiplier = if (metrics.isFidelityAvailable) Formatters.formatRatio(metrics.fidelityMultiplier, lang) else strings.metricUnavailableValue
-            appendLine(String.format(Locale.ROOT, strings.exportFidelityLine, fidelityTargetDisplay, fidelityMultiplier, fidelityValue))
-            appendLine("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
-            appendLine(strings.auditShareGeneratedBy)
-            appendLine()
-            appendLine("📐 ${strings.fireAssumptionsTitle}")
-            appendLine(strings.fireAssumptionsBody(
-                Formatters.formatPercent(inputData.nominalReturnPercent, lang),
-                Formatters.formatPercent(inputData.inflationPercent, lang)
-            ))
-            appendLine()
-            appendLine(strings.auditShareDisclaimer)
+            appendLine(formatFireTimeLine(metrics, lang, strings))
+            if (metrics.scores.components[FIDELITY].isAvailable) {
+                val capital = Formatters.formatMoney(metrics.fidelityCapital, currency, lang)
+                val target = Formatters.formatMoney(metrics.fidelityTarget, currency, lang)
+                appendLine(String.format(
+                    Locale.ROOT,
+                    strings.exportFidelityLine,
+                    strings.fidelityProgressRatioFormat(capital, target),
+                    Formatters.formatRatio(metrics.fidelityMultiplier, lang),
+                    Formatters.formatPercent(metrics.fidelityPercent, lang)
+                ))
+            } else {
+                appendLine("• ${strings.auditFidelityTitle} — ${strings.metricUnavailableValue}")
+            }
+            appendExportFooter(inputData, lang, strings)
         }
     }
 }

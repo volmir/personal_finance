@@ -267,7 +267,7 @@ class AuditorAnalysisTest {
     }
 
     @Test
-    fun `unavailable Fidelity is explained in the audit and excluded from the qualitative export`() {
+    fun `unavailable Fidelity is explained in the audit and included in the qualitative export`() {
         val input = FinancialInputData(birthDate = "invalid-date", monthlyIncome = 100_000.0)
         val metrics = FinanceCalculator.calculate(input)
 
@@ -280,7 +280,7 @@ class AuditorAnalysisTest {
         assertTrue(fidelity.text.contains("корректная дата рождения"))
         assertEquals(9, opinion.totalCount)
         val audit = opinion.toFormattedShareText(input, metrics, AppLanguage.RU)
-        assertFalse(audit.contains(fidelity.text))
+        assertTrue(audit.contains(fidelity.text))
         assertFalse(Regex("""\d+\s*/\s*10""").containsMatchIn(audit))
 
         val export = AuditorAnalysisGenerator.generateExportSummary(input, metrics, AppLanguage.RU)
@@ -430,7 +430,7 @@ class AuditorAnalysisTest {
             val opinion = AuditorAnalysisGenerator.generate(input, metrics, lang)
             val shareText = opinion.toFormattedShareText(input, metrics, lang)
             val cfsItem = (opinion.positive + opinion.neutral + opinion.negative).first { it.id == "cfs" }
-            assertTrue("Share text must contain CFS item with icon", shareText.contains(cfsItem.text))
+            assertTrue("Share text must contain CFS item with icon", shareText.lines().contains("${cfsItem.displayValue} · ${cfsItem.text}"))
             assertTrue(
                 "CFS item in export must start with an icon",
                 cfsItem.text.startsWith("✅") || cfsItem.text.startsWith("ℹ️") ||
@@ -485,7 +485,7 @@ class AuditorAnalysisTest {
             val scoreReport = AuditorAnalysisGenerator.generateScoreReport(input, metrics, lang)
             val reportLines = scoreReport.lines()
             val total = Formatters.formatScore(requireNotNull(scores.totalScore), lang)
-            val totalWithScale = "$total ${strings.scoresGaugeOutOf(10)}"
+            val totalWithScale = strings.scoreSlashOutOfTen(total)
             assertTrue(reportLines[1].endsWith(totalWithScale))
             assertEquals("$lang: status follows total score", statusDesc, reportLines[2])
             val exportLines = export.lines()
@@ -499,18 +499,6 @@ class AuditorAnalysisTest {
                 "$lang: status occurs exactly once", 1,
                 scoreReport.windowed(statusDesc.length).count { it == statusDesc }
             )
-            val components = listOf(
-                FinancialAssessmentId.SAVINGS_RATE to Formatters.formatPercent(metrics.savingsRate, lang),
-                FinancialAssessmentId.SAFETY_MONTHS to Formatters.formatRatio(metrics.safetyMonths, lang),
-                FinancialAssessmentId.DEBT_RATIO to Formatters.formatRatio(metrics.debtRatio, lang),
-                FinancialAssessmentId.CFS to Formatters.formatRatio(metrics.financialFreedomRatio, lang)
-            )
-            for ((index, component) in components.withIndex()) {
-                val (id, value) = component
-                val score = requireNotNull(scores.components.scoreOf(id))
-                assertTrue("$lang: ${id.stableId} follows status", reportLines[3 + index].contains("$score/10 ($value"))
-                assertTrue(exportLines[totalIndex + 2 + index].endsWith(strings.scoreSlashOutOfTen(score.toString())))
-            }
             assertFalse(scoreReport.contains("лет лет"))
             assertFalse(scoreReport.contains("yrs yrs"))
             assertFalse(scoreReport.contains("Jahren Jahren"))
@@ -538,21 +526,26 @@ class AuditorAnalysisTest {
             val audit = AuditorAnalysisGenerator.generate(input, metrics, lang)
                 .toFormattedShareText(input, metrics, lang)
             val unavailable = strings.scoreUnavailable
-            val reportScores = report.lines().slice(1..6)
+            val reportScores = report.lines().drop(1).take(11)
             val resultScores = results.lineSequence().dropWhile { it != strings.exportSection3Title }
-                .drop(1).take(6).toList()
-
+                .drop(1).take(11).toList()
             for (lines in listOf(reportScores, resultScores)) {
                 assertTrue("$lang total", lines[0].endsWith(unavailable))
                 assertEquals("$lang brief summary", strings.assessmentSummaryStatusUnavailable, lines[1])
-                assertTrue("$lang savings rate", lines[2].contains(unavailable))
-                assertTrue("$lang safety months", lines[3].contains(unavailable))
-                assertFalse("$lang debt score is available", lines[4].contains(unavailable))
-                assertTrue("$lang CFS", lines[5].contains(unavailable))
+                val unavailableIds = setOf(
+                    FinancialAssessmentId.CASH_FLOW, FinancialAssessmentId.SAVINGS_RATE,
+                    FinancialAssessmentId.EMERGENCY_FUND, FinancialAssessmentId.SAFETY_MONTHS,
+                    FinancialAssessmentId.FIDELITY, FinancialAssessmentId.CFS
+                )
+                for (id in FinancialAssessmentId.entries) {
+                    val line = lines[2 + id.ordinal]
+                    assertEquals("$lang ${id.stableId}", id in unavailableIds, line.contains(unavailable))
+                }
                 assertFalse("$lang raw null", lines.any { it.contains("null") })
             }
-            assertTrue(reportScores[4].contains("10/10"))
-            assertTrue(resultScores[4].endsWith(strings.scoreSlashOutOfTen("10")))
+            val debtIndex = 2 + FinancialAssessmentId.DEBT_RATIO.ordinal
+            assertTrue(reportScores[debtIndex].contains(strings.scoreSlashOutOfTen("10")))
+            assertTrue(resultScores[debtIndex].endsWith(strings.scoreSlashOutOfTen("10")))
             assertEquals(strings.assessmentSummaryStatusUnavailable, audit.lines()[2])
             assertFalse(audit.contains(unavailable))
         }

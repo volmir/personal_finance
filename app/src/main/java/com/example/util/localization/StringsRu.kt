@@ -617,7 +617,7 @@ val StringsRu: AppStrings = object : AppStrings {
 
     // Score & Safety Months formats
     override val safetyMonthsValueFormat: String = "%1${'$'}s мес."
-    override val shareScoreReportTemplate: String = "📊 Финансовый отчет и аудит капитала:\n• Итоговый результат: %1${'$'}s\n%12${'$'}s\n• Норма сбережений: %2${'$'}s (%3${'$'}s)\n• Запас расходов: %4${'$'}s (%5${'$'}s мес.)\n• Коэффициент задолженности: %6${'$'}s (%7${'$'}s)\n• Коэффициент фин. свободы: %8${'$'}s (%9${'$'}s)\n• До пенсии (FIRE): %10${'$'}s лет (в %11${'$'}s)\n"
+    override val shareScoreReportTitle: String = "📊 Финансовый отчет и аудит капитала:"
 
     // CFS Stage descriptions
     override val cfsStageDebt: (String) -> String = { debt -> "КФС < $debt — Вы в долгах" }
@@ -713,8 +713,9 @@ val StringsRu: AppStrings = object : AppStrings {
     override val exportSection2Title: String = "2. Рассчитанные показатели:"
     override val exportCashFlowLine: String = "• Денежный поток: %1${'$'}s/мес."
     override val exportSavingsRateLine: String = "• Норма сбережений: %1${'$'}s"
-    override val exportEmergencyFundLine: String = "• Подушка безопасности: %1${'$'}s (%2${'$'}s мес.)"
+    override val exportEmergencyFundLine: String = "• Подушка безопасности: %1${'$'}s (%2${'$'}s)"
     override val exportDebtRatioLine: String = "• Коэффициент задолженности: %1${'$'}s"
+    override val exportDebtWithoutAssets: String = "Долги при отсутствии активов"
     override val exportNetWorthLine: String = "• Чистый капитал: %1${'$'}s"
     override val exportRealReturnLine: String = "• Реальная доходность: %1${'$'}s"
     override val exportEffectiveTaxLine: String = "• Эффективная ставка налога с вывода капитала: %1${'$'}s"
@@ -729,7 +730,7 @@ val StringsRu: AppStrings = object : AppStrings {
     override val exportSection4Title: String = "4. Финансовая свобода, FIRE:"
     override val exportCfsLine: String = "• КФС: %1${'$'}s (%2${'$'}s)"
     override val exportFireTargetCapitalLine: String = "• Капитал для FIRE: %1${'$'}s"
-    override val exportFireTimeToRetirementLine: String = "• Срок до пенсии FIRE: %1${'$'}s лет (в возрасте %2${'$'}s)"
+    override val exportFireTimeToRetirementLine: String = "• Срок до пенсии FIRE: %1${'$'}s"
     override val exportFidelityLine: String = "• Бенчмарк Fidelity: %1${'$'}s (%2${'$'}sx годового дохода) — %3${'$'}s от цели"
 
     // Financial Assessment Summary (FA-05)

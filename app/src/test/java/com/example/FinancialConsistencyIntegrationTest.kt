@@ -148,7 +148,15 @@ class FinancialConsistencyIntegrationTest {
                 assertEquals(profile.name, unavailableIds, opinion.unavailable.map { it.id }.toSet())
                 assertEquals(profile.name, expected.size, opinion.totalCount)
                 val share = opinion.toFormattedShareText(input, metrics, lang)
-                assertTrue(opinion.unavailable.none { item -> share.lineSequence().any { it == item.text } })
+                if (opinion.unavailable.isNotEmpty()) {
+                    val unavailableLines = share.lineSequence().dropWhile {
+                        it != strings.auditUnavailableSection(opinion.unavailable.size)
+                    }.drop(1).toList()
+                    for (item in opinion.unavailable) {
+                        assertTrue(unavailableLines.contains(item.title))
+                        assertTrue(unavailableLines.contains(item.text))
+                    }
+                }
                 val headers = listOf(
                     AuditIndicatorStatus.POSITIVE to String.format(Locale.ROOT, strings.auditSharePositiveHeader, opinion.positive.size),
                     AuditIndicatorStatus.NEUTRAL to String.format(Locale.ROOT, strings.auditShareNeutralHeader, opinion.neutral.size),
@@ -160,7 +168,8 @@ class FinancialConsistencyIntegrationTest {
                     val start = share.indexOf(headers[groupIndex].second)
                     val end = if (groupIndex < headers.lastIndex) share.indexOf(headers[groupIndex + 1].second) else share.length
                     assertTrue("${profile.name} $lang ${item.id} share group", start >= 0 && end > start)
-                    assertTrue(share.substring(start, end).lineSequence().any { it == item.text })
+                    val text = item.displayValue?.let { "$it · ${item.text}" } ?: item.text
+                    assertTrue(share.substring(start, end).lineSequence().any { it == text })
                 }
 
                 val export = AuditorAnalysisGenerator.generateExportSummary(input, metrics, lang)
@@ -173,17 +182,31 @@ class FinancialConsistencyIntegrationTest {
                 }
                 line(strings.exportCashFlowLine, money(metrics.cashFlow))
                 line(strings.exportSavingsRateLine, percent(metrics.savingsRate))
-                line(strings.exportEmergencyFundLine, money(metrics.emergencyFund), ratio(metrics.safetyMonths))
-                line(strings.exportDebtRatioLine, ratio(metrics.debtRatio))
+                val unavailable = strings.metricUnavailableValue
+                val safetyMonths = if (metrics.annualExpenses > 0) {
+                    String.format(Locale.ROOT, strings.safetyMonthsValueFormat, ratio(metrics.safetyMonths))
+                } else strings.metricUnavailableWithoutExpenses
+                line(strings.exportEmergencyFundLine, money(metrics.emergencyFund), safetyMonths)
+                val debtRatio = ratio(metrics.debtRatio)
+                line(
+                    strings.exportDebtRatioLine,
+                    if (metrics.debtRatio.isInfinite()) "$debtRatio (${strings.exportDebtWithoutAssets})" else debtRatio
+                )
                 line(strings.exportNetWorthLine, money(metrics.netWorth))
                 line(strings.exportRealReturnLine, percent(metrics.realReturnPercent))
                 line(strings.exportEffectiveTaxLine, percent(metrics.effectiveCapitalGainsTaxRate))
-                line(strings.exportCfsLine, ratio(metrics.financialFreedomRatio), FinancialMetricEvaluator.getCfsStageDescription(metrics.financialFreedomRatio, lang))
-                val unavailable = strings.metricUnavailableValue
-                line(strings.exportFidelityLine,
-                    if (metrics.isFidelityAvailable) strings.fidelityProgressRatioFormat(money(metrics.fidelityCapital), money(metrics.fidelityTarget)) else unavailable,
-                    if (metrics.isFidelityAvailable) ratio(metrics.fidelityMultiplier) else unavailable,
-                    if (metrics.isFidelityAvailable) percent(metrics.fidelityPercent) else unavailable)
+                if (metrics.annualExpenses > 0) {
+                    line(strings.exportCfsLine, ratio(metrics.financialFreedomRatio), FinancialMetricEvaluator.getCfsStageDescription(metrics.financialFreedomRatio, lang))
+                } else {
+                    line(strings.exportCfsLine, unavailable, strings.auditUnavailableExpenses)
+                }
+                if (metrics.isFidelityAvailable) {
+                    line(strings.exportFidelityLine,
+                        strings.fidelityProgressRatioFormat(money(metrics.fidelityCapital), money(metrics.fidelityTarget)),
+                        ratio(metrics.fidelityMultiplier), percent(metrics.fidelityPercent))
+                } else {
+                    assertTrue(export.lines().contains("• ${strings.auditFidelityTitle} — $unavailable"))
+                }
                 line(strings.exportFireTargetCapitalLine, Formatters.formatFireTargetCapital(metrics.retirementTargetCapital, currency, metrics.fireStatus, lang))
             }
         }
