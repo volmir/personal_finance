@@ -114,7 +114,7 @@ FIRE durations and projected retirement ages are displayed to tenths of a year, 
 - a one-off inheritance/gift equals 12 monthly incomes;
 - property sale proceeds are capped at the lower of property value and 20 monthly incomes;
 - expenses decrease by 25% after 18 years;
-- job-loss stress: a one-off expense equal to 12 current monthly incomes (ongoing income is preserved);
+- job-loss stress: no income for 12 months before FIRE, with expenses continuing and income then resuming;
 - financial assets decrease by 30%;
 - mortgage payments equal 35% of monthly income for 20 years;
 - car payments equal 20% of monthly income for 5 years;
@@ -124,7 +124,7 @@ FIRE durations and projected retirement ages are displayed to tenths of a year, 
 
 Sliders and scenarios can be reset. Simulator state is saved locally between app launches.
 
-Job-loss costs and mortgage/car payments use income after the salary-increase scenario. Inheritance, property-sale limits, and the large one-off expense use the original monthly income. A property sale transfers the capped amount from property to liquid assets. One-off expenses consume liquid assets first, then financial assets; an uncovered remainder becomes additional debt. Permanent expense multipliers combine multiplicatively, and the expense slider cannot reduce ongoing expenses below 10% of the original monthly expenses.
+Lost income and mortgage/car payments use income after the salary-increase scenario. Inheritance, property-sale limits, and the large one-off expense use the original monthly income. A property sale transfers the capped amount from property to liquid assets. One-off expenses consume liquid assets first, then financial assets; an uncovered remainder becomes additional debt. Permanent expense multipliers combine multiplicatively, and the expense slider cannot reduce ongoing expenses below 10% of the original monthly expenses.
 
 ## Language, Storage & Limitations
 

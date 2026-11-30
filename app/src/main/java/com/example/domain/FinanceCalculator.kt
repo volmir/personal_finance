@@ -62,7 +62,8 @@ object FinanceCalculator {
         deferredStartYears: Double = 18.0,
         extraMonthlyCashFlow: Double = 0.0,
         today: LocalDate = LocalDate.now(),
-        uncoveredScenarioDebt: Double = 0.0
+        uncoveredScenarioDebt: Double = 0.0,
+        annualIncomeReduction: AnnualIncomeReduction? = null
     ): CalculatedMetrics {
         val currencyDigits = Formatters.currencyFractionDigits(input.currencySymbol)
         fun roundCurrency(value: Double): Double {
@@ -146,7 +147,8 @@ object FinanceCalculator {
                 deferredStartYears = deferredStartYears,
                 extraMonthlyCashFlow = extraMonthlyCashFlow,
                 today = today,
-                uncoveredScenarioDebt = uncoveredScenarioDebt
+                uncoveredScenarioDebt = uncoveredScenarioDebt,
+                annualIncomeReduction = annualIncomeReduction
             )
         )
 
@@ -241,7 +243,8 @@ object FinanceCalculator {
         deferredStartYears: Double = 18.0,
         extraMonthlyCashFlow: Double = 0.0,
         today: LocalDate = LocalDate.now(),
-        uncoveredScenarioDebt: Double = 0.0
+        uncoveredScenarioDebt: Double = 0.0,
+        annualIncomeReduction: AnnualIncomeReduction? = null
     ): List<TrajectoryPoint> {
         val params = ProjectionParams.from(
             input = input,
@@ -250,7 +253,8 @@ object FinanceCalculator {
             deferredStartYears = deferredStartYears,
             extraMonthlyCashFlow = extraMonthlyCashFlow,
             today = today,
-            uncoveredScenarioDebt = uncoveredScenarioDebt
+            uncoveredScenarioDebt = uncoveredScenarioDebt,
+            annualIncomeReduction = annualIncomeReduction
         )
         val engine = ProjectionEngine(params)
         val effectiveTaxRate = (metrics.effectiveCapitalGainsTaxRate / 100.0)

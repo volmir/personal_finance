@@ -17,7 +17,7 @@ FIRE usa un rendimento reale costante e il valore attuale delle spese future. Il
 
 Il CFS include gli immobili nel patrimonio netto. La scheda FIRE valuta la possibilità di vivere dei redditi del capitale. Un CFS neutro può coesistere con un punteggio complessivo verde.
 
-Gli scenari comprendono aumenti salariali, variazioni di mercato e spese, eredità, vendita di beni, perdita del lavoro e costi temporanei di mutuo, auto o persone a carico. La perdita del lavoro è una spesa una tantum pari a 12 redditi mensili attuali; il reddito corrente resta invariato. Questa spesa e le rate dei prestiti includono l’aumento salariale. Eredità, limite di vendita e grandi spese una tantum usano il reddito iniziale. La vendita non supera il valore del bene né 20 redditi mensili. Le spese una tantum non coperte diventano debiti aggiuntivi.
+Gli scenari comprendono aumenti salariali, variazioni di mercato e spese, eredità, vendita di beni, perdita del lavoro e costi temporanei di mutuo, auto o persone a carico. In caso di perdita del lavoro prima di FIRE, il reddito si interrompe per 12 mesi e poi riprende. Le spese continuano. Il reddito perso e le rate dei prestiti tengono conto dell’aumento salariale. Eredità, limite di vendita e grandi spese una tantum usano il reddito iniziale. La vendita non supera il valore del bene né 20 redditi mensili. Le spese una tantum non coperte diventano debiti aggiuntivi.
 
 L’imposta sulle plusvalenze è stimata in modo semplificato per la quota di attività finanziarie, solo se il loro importo iniziale è positivo. Altre imposte, ordine degli eventi di mercato e inflazione dei redditi sono esclusi. I risultati sono un riferimento, non una previsione, una garanzia o una consulenza finanziaria, d’investimento o fiscale personale.
 

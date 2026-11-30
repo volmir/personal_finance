@@ -1,12 +1,16 @@
 package com.example
 
 import com.example.domain.ProjectionEngine
+import com.example.domain.AnnualIncomeReduction
+import com.example.domain.FinanceCalculator
 import com.example.domain.FinancialInputLimits
 import com.example.domain.ProjectionParams
 import com.example.domain.TemporaryExpense
 import com.example.domain.advanceBalance
 import com.example.data.model.FireStatus
+import com.example.data.model.FinancialInputData
 import com.example.ui.components.interpolateAccumulatedCapital
+import java.time.LocalDate
 import kotlin.math.abs
 import kotlin.math.ln
 import kotlin.math.sqrt
@@ -17,6 +21,58 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ProjectionEngineTest {
+
+    @Test
+    fun `US job loss depletes the remaining reserves after a large expense during the first year`() {
+        val input = FinancialInputData.usAverageData().copy(liquidAssets = 0.0, financialAssets = 25_000.0)
+        val engine = ProjectionEngine(ProjectionParams.from(
+            input,
+            today = LocalDate.of(2026, 11, 25),
+            annualIncomeReduction = AnnualIncomeReduction(72_000.0, 1.0)
+        ))
+        assertEquals(25_000.0, engine.accumulatedCapitalAt(0.0), 0.0)
+        assertEquals(-31_720.14, engine.accumulatedCapitalAt(1.0), 0.10)
+        assertEquals(-17_320.14, engine.accumulatedCapitalAt(2.0), 0.10)
+        assertEquals(ProjectionEngine.RetirementResult(28.08, FireStatus.REACHABLE), engine.findYearsToRetirement())
+    }
+
+    @Test
+    fun `income reduction ends while temporary payments continue at a negative return`() {
+        val params = ProjectionParams(
+            currentAge = 40, lifeExpectancy = 80, startCapital = 100_000.0,
+            annualCashFlow = 12_000.0, annualExpenses = 48_000.0, realReturnRate = -0.1,
+            temporaryExpenses = listOf(TemporaryExpense(12_000.0, 2.0))
+        )
+        val baseline = ProjectionEngine(params)
+        val engine = ProjectionEngine(params.copy(annualIncomeReduction = AnnualIncomeReduction(60_000.0, 1.0)))
+        val halfYearGrowth = sqrt(0.9)
+        assertEquals(100_000.0 * halfYearGrowth - 48_000.0 * (1.0 - halfYearGrowth) / 0.1,
+            engine.accumulatedCapitalAt(0.5), 1e-8)
+        assertEquals(42_000.0, engine.accumulatedCapitalAt(1.0), 1e-8)
+        assertEquals(49_800.0, engine.accumulatedCapitalAt(2.0), 1e-8)
+        assertEquals(68_820.0, engine.accumulatedCapitalAt(3.0), 1e-8)
+        assertEquals(baseline.requiredCapitalAt(0.5), engine.requiredCapitalAt(0.5), 0.0)
+    }
+
+    @Test
+    fun `job loss leaves zero income projections and immediate retirement unchanged`() {
+        val today = LocalDate.of(2026, 11, 25)
+        val inputs = listOf(
+            FinancialInputData.usAverageData().copy(monthlyIncome = 0.0),
+            FinancialInputData.usAverageData().copy(financialAssets = 5_000_000.0)
+        )
+        for (input in inputs) {
+            val reduction = AnnualIncomeReduction(input.monthlyIncome * 12.0, 1.0)
+            val baseline = FinanceCalculator.calculate(input, today = today)
+            val jobLoss = FinanceCalculator.calculate(input, today = today, annualIncomeReduction = reduction)
+            assertEquals(if (input.monthlyIncome > 0.0) FireStatus.REACHED_NOW else FireStatus.UNREACHABLE, jobLoss.fireStatus)
+            assertEquals(baseline, jobLoss)
+            assertEquals(
+                FinanceCalculator.generateTrajectory(baseline, input, today = today),
+                FinanceCalculator.generateTrajectory(jobLoss, input, today = today, annualIncomeReduction = reduction)
+            )
+        }
+    }
 
     @Test
     fun `debt earns no return and cash flow pays it off before investment`() {

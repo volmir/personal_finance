@@ -88,8 +88,8 @@ The score is an author-defined heuristic. Several indicators are correlated, Fid
 - **Three Sliders:** Adjust the monthly savings/income level, monthly expenses, and real investment return for the hypothetical projection.
 - **14 Built-in Scenarios:**
   - *Positive:* income +20%; financial assets +25%; expenses −15%; cost of living −30%; a one-off inheritance of 12 monthly incomes; property sale proceeds capped at 20 monthly incomes and property value; expenses −25% after 18 years.
-  - *Stress tests:* one-off reserve draw equal to 12 current monthly incomes for job loss; financial assets −30%; mortgage payments of 35% of monthly income for 20 years; car payments of 20% of monthly income for 5 years; one-off expense of 5 monthly incomes; expenses +25%; child/dependent costs +25% of expenses for 18 years.
-- **Scenario Income Bases:** Job-loss reserves and mortgage/car payments include the salary-increase scenario. Inheritance, property sales and large one-off expenses use the original monthly income.
+  - *Stress tests:* loss of income for 12 months before FIRE, with expenses continuing and income then resuming; financial assets −30%; mortgage payments of 35% of monthly income for 20 years; car payments of 20% of monthly income for 5 years; one-off expense of 5 monthly incomes; expenses +25%; child/dependent costs +25% of expenses for 18 years.
+- **Scenario Income Bases:** Lost income and mortgage/car payments include the salary-increase scenario. Inheritance, property sales and large one-off expenses use the original monthly income.
 - **Interactive Trajectory Chart:** Compare projected capital with required capital through the selected life-expectancy horizon.
 
 The projection assumes constant return and inflation. Other taxes, market-event ordering, and income inflation are excluded. Results are estimates under the entered assumptions, not forecasts or guarantees. The Audit and exported reports always use the base inputs, while simulator changes affect the FIRE tab.

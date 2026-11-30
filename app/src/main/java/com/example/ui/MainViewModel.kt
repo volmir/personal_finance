@@ -6,6 +6,7 @@ import com.example.data.model.CalculatedMetrics
 import com.example.data.model.FinancialInputData
 import com.example.data.model.TrajectoryPoint
 import com.example.data.repository.LocalPreferencesManager
+import com.example.domain.AnnualIncomeReduction
 import com.example.domain.FinanceCalculator
 import com.example.domain.FinancialInputLimits
 import com.example.domain.SimulatorScaleCalculator
@@ -60,7 +61,7 @@ data class FireScenarioToggles(
     val childrenSelfSufficient18: Boolean = false,  // 7. Выход детей на самообеспечение: расходы -25% ежемесячно после 18 лет
 
     // 2.2. Негативные события (стресс-тесты)
-    val jobLoss: Boolean = false,                   // 1. Потеря работы: потеря 12 месяцев дохода из накоплений
+    val jobLoss: Boolean = false,                   // 1. Потеря работы: первый год без дохода
     val marketCrash30: Boolean = false,             // 2. Обвал рынка на 30%: ETF -30%
     val mortgage20Years35Income: Boolean = false,   // 3. Ипотека на квартиру: 35% от ежемесячного дохода на период 20 лет
     val carLoan5Years: Boolean = false,             // 4. Автомобиль в кредит: ежемесячный платёж 20% дохода на 5 лет
@@ -342,8 +343,13 @@ class MainViewModel @JvmOverloads constructor(
         // 1. Доход:
         // Базовый доход с учетом "Повышение зарплаты" (+20% постоянно)
         val scenarioAmounts = calculateScenarioAmounts(baseInput.monthlyIncome, baseInput.propertyAssets, sc.salaryIncrease20)
-        // Потеря работы моделируется разовым изъятием накоплений, доход сохраняется.
         val baseIncome = scenarioAmounts.monthlyIncome
+        val annualIncomeReduction = if (sc.jobLoss) {
+            AnnualIncomeReduction(
+                annualAmount = scenarioAmounts.jobLoss / ScenarioConstants.JOB_LOSS_DURATION_YEARS,
+                durationYears = ScenarioConstants.JOB_LOSS_DURATION_YEARS
+            )
+        } else null
 
         // 2. Рынок и финансовые активы:
         // Негативное: Обвал рынка на 30% (-30%)
@@ -425,11 +431,8 @@ class MainViewModel @JvmOverloads constructor(
         var effFinAssets = afterMarketFinAssets
         var uncoveredExpenseDebt = 0.0
 
-        if (sc.largeOneOffExpense500 || sc.jobLoss) {
-            val expenseTarget =
-                (if (sc.largeOneOffExpense500) scenarioAmounts.largeOneOffExpense else 0.0) +
-                    (if (sc.jobLoss) scenarioAmounts.jobLoss else 0.0)
-            var remainingToCover = expenseTarget
+        if (sc.largeOneOffExpense500) {
+            var remainingToCover = scenarioAmounts.largeOneOffExpense
 
             val coveredFromLiquid = minOf(effLiquidAssets, remainingToCover)
             effLiquidAssets -= coveredFromLiquid
@@ -476,7 +479,8 @@ class MainViewModel @JvmOverloads constructor(
             deferredStartYears = ScenarioConstants.CHILDREN_SELF_SUFFICIENT_YEARS,
             extraMonthlyCashFlow = sim.extraMonthlySavings,
             today = today,
-            uncoveredScenarioDebt = uncoveredExpenseDebt
+            uncoveredScenarioDebt = uncoveredExpenseDebt,
+            annualIncomeReduction = annualIncomeReduction
         )
         _simulatedMetrics.value = simCalc
         _simulatedTrajectory.value = FinanceCalculator.generateTrajectory(
@@ -487,7 +491,8 @@ class MainViewModel @JvmOverloads constructor(
             deferredStartYears = ScenarioConstants.CHILDREN_SELF_SUFFICIENT_YEARS,
             extraMonthlyCashFlow = sim.extraMonthlySavings,
             today = today,
-            uncoveredScenarioDebt = uncoveredExpenseDebt
+            uncoveredScenarioDebt = uncoveredExpenseDebt,
+            annualIncomeReduction = annualIncomeReduction
         )
     }
 

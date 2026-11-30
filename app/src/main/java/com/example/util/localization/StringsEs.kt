@@ -563,8 +563,8 @@ val StringsEs: AppStrings = object : AppStrings {
     override val scenarioChildrenSelfSufficientDesc: (amt: String, years: String) -> String = { amt, years -> "Reducción de gastos: -$amt/mes (en $years años)" }
 
     override val scenarioJobLossTitle: String = "Pérdida de empleo"
-    override val scenarioJobLossParam: (String) -> String = { months -> "pérdida de $months meses de ingresos" }
-    override val scenarioJobLossDesc: (String) -> String = { months -> "$months meses de ingresos actuales perdidos, cubiertos con ahorros" }
+    override val scenarioJobLossParam: (String) -> String = { months -> "Sin ingresos durante $months meses, luego se recuperan" }
+    override val scenarioJobLossDesc: (String) -> String = { amount -> "Ingresos perdidos: $amount" }
 
     override val scenarioMarketCrashTitle: (String) -> String = { percent -> "Desplome de mercado −${percent}%" }
     override val scenarioMarketCrashParam: (String) -> String = { percent -> "ETF −${percent}%" }

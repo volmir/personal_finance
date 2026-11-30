@@ -17,7 +17,7 @@ FIRE nutzt eine konstante Realrendite und den Barwert künftiger Ausgaben. Das S
 
 CFS berücksichtigt Immobilien im Reinvermögen. Ob Sie von Kapitalerträgen leben können, bewertet der FIRE-Bereich. Eine neutrale CFS-Kennzahl kann mit einer grünen Gesamtnote einhergehen.
 
-Szenarien umfassen Gehaltserhöhung, Markt- und Ausgabenänderungen, Erbschaft, Sachwertverkauf, Jobverlust und befristete Hypotheken-, Auto- und Unterhaltskosten. Jobverlust ist eine einmalige Belastung von 12 aktuellen Monatseinkommen; das laufende Einkommen bleibt bestehen. Diese Belastung und Kreditraten berücksichtigen die Gehaltserhöhung. Erbschaft, Verkaufsgrenze und große Einmalausgaben nutzen das ursprüngliche Einkommen. Verkaufserlöse sind auf Sachwert und 20 Monatseinkommen begrenzt. Ungedeckte Einmalausgaben werden zu zusätzlichen Schulden.
+Szenarien umfassen Gehaltserhöhung, Markt- und Ausgabenänderungen, Erbschaft, Sachwertverkauf, Jobverlust und befristete Hypotheken-, Auto- und Unterhaltskosten. Bei Jobverlust vor FIRE fällt das Einkommen für 12 Monate aus, während die Ausgaben weiterlaufen. Danach setzt das Einkommen wieder ein. Der Einkommensausfall und die Kreditraten berücksichtigen die Gehaltserhöhung. Erbschaft, Verkaufsgrenze und große Einmalausgaben nutzen das ursprüngliche Einkommen. Verkaufserlöse sind auf Sachwert und 20 Monatseinkommen begrenzt. Ungedeckte Einmalausgaben werden zu zusätzlichen Schulden.
 
 Die Steuer auf Kapitalerträge wird vereinfacht nur für den Finanzanlagenanteil bei positivem anfänglichem Finanzvermögen geschätzt. Andere Steuern, die Reihenfolge der Marktereignisse und Einkommensinflation bleiben unberücksichtigt. Ergebnisse sind eine Orientierung, keine Prognose, Garantie oder individuelle Finanz-, Anlage- oder Steuerberatung.
 

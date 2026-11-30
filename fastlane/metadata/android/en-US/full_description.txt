@@ -17,7 +17,7 @@ FIRE uses a constant real return and the present value of future expenses. Start
 
 CFS includes property in net worth. Readiness to live on capital income is assessed separately on the FIRE tab. A neutral CFS can coexist with a green total score.
 
-Scenarios include salary growth, market changes, expense reductions, inheritance, property sales, job loss and temporary mortgage/car/dependent costs. Job loss is a one-off stress expense equal to 12 current monthly incomes; ongoing income is preserved. Job-loss and loan amounts include the salary-increase scenario. Inheritance, sale limits and large one-off expenses use the original income. A sale is capped at the lower of property value and 20 monthly incomes. Uncovered one-off expenses become additional debt.
+Scenarios include salary growth, market changes, expense reductions, inheritance, property sales, job loss and temporary mortgage/car/dependent costs. Before FIRE, job loss pauses income for 12 months while expenses continue. Income then resumes. Job-loss and loan amounts include the salary-increase scenario. Inheritance, sale limits and large one-off expenses use the original income. A sale is capped at the lower of property value and 20 monthly incomes. Uncovered one-off expenses become additional debt.
 
 Capital-gains tax is estimated in a simplified way for the financial-assets share only when the initial financial-assets balance is positive. Other taxes, market-event ordering and income inflation are excluded. Results are guidance, not forecasts, guarantees or personalized financial, investment or tax advice.
 

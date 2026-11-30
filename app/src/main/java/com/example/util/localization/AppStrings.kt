@@ -376,7 +376,7 @@ interface AppStrings {
 
     val scenarioJobLossTitle: String
     val scenarioJobLossParam: (months: String) -> String
-    val scenarioJobLossDesc: (months: String) -> String
+    val scenarioJobLossDesc: (amount: String) -> String
 
     val scenarioMarketCrashTitle: (percent: String) -> String
     val scenarioMarketCrashParam: (percent: String) -> String

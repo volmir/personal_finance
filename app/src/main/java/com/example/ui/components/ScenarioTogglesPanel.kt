@@ -180,7 +180,9 @@ fun ScenarioTogglesPanel(
             number = 1,
             title = strings.scenarioJobLossTitle,
             parametersText = strings.scenarioJobLossParam(strings.formatThreshold(ScenarioConstants.JOB_LOSS_MONTHS)),
-            description = strings.scenarioJobLossDesc(strings.formatThreshold(ScenarioConstants.JOB_LOSS_MONTHS)),
+            description = strings.scenarioJobLossDesc(
+                Formatters.formatMoney(amounts.jobLoss, inputData.currencySymbol, lang)
+            ),
             icon = Icons.Default.WorkOff,
             isChecked = scenarios.jobLoss,
             isPositive = false

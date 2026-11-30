@@ -75,8 +75,8 @@ class ScenarioSimulationTest {
         Dispatchers.resetMain()
     }
 
-    private fun createViewModel(input: FinancialInputData = baseInput): MainViewModel {
-        val viewModel = MainViewModel(app) { today }
+    private fun createViewModel(input: FinancialInputData = baseInput, date: LocalDate = today): MainViewModel {
+        val viewModel = MainViewModel(app) { date }
         viewModelStore.put("main", viewModel)
         viewModel.updateInputData { input }
         return viewModel
@@ -311,12 +311,49 @@ class ScenarioSimulationTest {
     }
 
     @Test
+    fun `job loss and large expense affect different parts of the US projection`() {
+        val input = FinancialInputData.usAverageData()
+        val viewModel = createViewModel(input, LocalDate.of(2026, 11, 25))
+        val base = viewModel.metrics.value
+        assertEquals(23.75, base.yearsToRetirement, 0.0)
+
+        val largeExpense = simulate(viewModel, "large_expense")
+        assertEquals(24.99, largeExpense.yearsToRetirement, 0.0)
+        assertEquals(25_000.0, viewModel.simulatedTrajectory.value[0].accumulatedCapital, 0.0)
+        assertEquals(30_000.0, base.netWorth - largeExpense.netWorth, 0.0)
+
+        val jobLoss = simulate(viewModel, "job_loss")
+        assertEquals(base.totalAssets, jobLoss.totalAssets, 0.0)
+        assertEquals(base.emergencyFund, jobLoss.emergencyFund, 0.0)
+        assertEquals(base.debtRatio, jobLoss.debtRatio, 0.0)
+        assertEquals(base.netWorth, jobLoss.netWorth, 0.0)
+        assertEquals(base.fidelityCapital, jobLoss.fidelityCapital, 0.0)
+        assertEquals(base.annualIncome, jobLoss.annualIncome, 0.0)
+        assertEquals(base.annualExpenses, jobLoss.annualExpenses, 0.0)
+        val jobLossTrajectory = viewModel.simulatedTrajectory.value
+        assertEquals(26.72, jobLoss.yearsToRetirement, 0.0)
+        assertEquals(55_000.0, jobLossTrajectory[0].accumulatedCapital, 0.0)
+        assertEquals(82.93, jobLossTrajectory[1].accumulatedCapital, 0.10)
+        assertEquals(14_486.97, jobLossTrajectory[2].accumulatedCapital, 0.10)
+
+        val combined = simulate(viewModel, "large_expense", "job_loss")
+        assertEquals(largeExpense.netWorth, combined.netWorth, 0.0)
+        assertEquals(largeExpense.fidelityCapital, combined.fidelityCapital, 0.0)
+        assertEquals(28.08, combined.yearsToRetirement, 0.0)
+        assertEquals(25_000.0, viewModel.simulatedTrajectory.value[0].accumulatedCapital, 0.0)
+        assertEquals(0.0, viewModel.simulatedTrajectory.value[1].accumulatedCapital, 0.0)
+        assertEquals(input, viewModel.inputData.value)
+        assertEquals(base, viewModel.metrics.value)
+    }
+
+    @Test
     fun testStressTestScenariosAccumulation() {
         val viewModel = createViewModel()
         val baseMetrics = viewModel.metrics.value
 
         val jobLoss = simulate(viewModel, "job_loss")
-        assertEquals(1_200_000.0, baseMetrics.netWorth - jobLoss.netWorth, 0.01)
+        assertEquals(baseMetrics.netWorth, jobLoss.netWorth, 0.01)
+        assertEquals(927_777.78, viewModel.simulatedTrajectory.value[1].accumulatedCapital, 0.01)
         assertEquals(baseMetrics.annualIncome, jobLoss.annualIncome, 0.01)
 
         val marketCrash = simulate(viewModel, "market_crash")
@@ -356,11 +393,13 @@ class ScenarioSimulationTest {
         val viewModel = createViewModel()
         val baseMetrics = viewModel.metrics.value
         val jobLoss = simulate(viewModel, "job_loss")
+        val firstYearCapital = viewModel.simulatedTrajectory.value[1].accumulatedCapital
         viewModel.updateSimulation(extraSavings = 15_000.0, realReturnDelta = 0.0, expReduction = 0.0)
         val jobLossWithSavings = viewModel.simulatedMetrics.value
         assertTrue(jobLossWithSavings.cashFlow > jobLoss.cashFlow)
-        // Потеря работы списывает капитал, сохраняя доход; ползунок добавляет 15 000 к потоку.
+        // Ползунок добавляет 15 000 в месяц даже в течение первого года без зарплаты.
         assertEquals(65_000.0, jobLossWithSavings.cashFlow, 0.01)
+        assertEquals(firstYearCapital + 180_000.0, viewModel.simulatedTrajectory.value[1].accumulatedCapital, 0.01)
         assertEquals(jobLoss.annualIncome, jobLossWithSavings.annualIncome, 0.01)
         assertEquals(jobLoss.netWorth, jobLossWithSavings.netWorth, 0.01)
         assertTrue(jobLossWithSavings.yearsToRetirement < jobLoss.yearsToRetirement)
@@ -535,16 +574,18 @@ class ScenarioSimulationTest {
         assertEquals(7, viewModel.fireSimulation.value.scenarios.positiveActiveCount)
         assertEquals(7, viewModel.fireSimulation.value.scenarios.negativeActiveCount)
 
-        // Сравниваем результат списания в том же наборе сценариев с повышенным доходом.
+        // Сравниваем первый год в том же наборе сценариев с повышенным доходом.
         val amounts = calculateScenarioAmounts(input.monthlyIncome, input.propertyAssets, true)
         val withJobLoss = viewModel.simulatedMetrics.value
         val capitalWithJobLoss = viewModel.simulatedTrajectory.value.first().accumulatedCapital
+        val firstYearWithJobLoss = viewModel.simulatedTrajectory.value[1].accumulatedCapital
         assertEquals(amounts.monthlyIncome * 12.0, withJobLoss.annualIncome, 0.01)
         assertEquals(12.0 * amounts.monthlyIncome, amounts.jobLoss, 0.01)
         viewModel.toggleScenario("job_loss")
-        assertEquals(amounts.jobLoss, viewModel.simulatedMetrics.value.netWorth - withJobLoss.netWorth, 0.01)
-        assertEquals(amounts.jobLoss,
-            viewModel.simulatedTrajectory.value.first().accumulatedCapital - capitalWithJobLoss, 0.01)
+        assertEquals(withJobLoss.netWorth, viewModel.simulatedMetrics.value.netWorth, 0.01)
+        assertEquals(capitalWithJobLoss, viewModel.simulatedTrajectory.value.first().accumulatedCapital, 0.01)
+        assertEquals(1_728_000.0,
+            viewModel.simulatedTrajectory.value[1].accumulatedCapital - firstYearWithJobLoss, 0.01)
         assertEquals(input, viewModel.inputData.value)
         assertEquals(baseMetrics, viewModel.metrics.value)
     }
@@ -582,16 +623,18 @@ class ScenarioSimulationTest {
     }
 
     @Test
-    fun testJobLossUsesRaisedIncomeAcrossLiquidFinancialAndUncoveredDebtBoundaries() {
+    fun testJobLossUsesRaisedIncomeWithoutChangingAssetsOrDebtEvenWhenReservesRunOut() {
         val viewModel = createViewModel()
         for ((liquid, financial) in listOf(
-            1_440_001.0 to 0.0, 1_440_000.0 to 0.0,
-            500_000.0 to 940_000.0, 500_000.0 to 939_999.0, 0.0 to 0.0
+            700_001.0 to 0.0, 700_000.0 to 0.0,
+            500_000.0 to 200_000.0, 500_000.0 to 199_999.0, 0.0 to 0.0
         )) {
             viewModel.resetSimulation()
-            // Без имущества весь непокрытый долг виден и в стартовом FIRE-капитале.
             viewModel.updateInputData {
-                baseInput.copy(liquidAssets = liquid, financialAssets = financial, propertyAssets = 0.0)
+                baseInput.copy(
+                    liquidAssets = liquid, financialAssets = financial, propertyAssets = 1.0, liabilities = 100_001.0,
+                    nominalReturnPercent = 0.0, inflationPercent = 0.0, includeFinancialInEmergencyFund = false
+                )
             }
             val input = viewModel.inputData.value
             val baseMetrics = viewModel.metrics.value
@@ -603,10 +646,16 @@ class ScenarioSimulationTest {
 
             assertEquals(1_440_000.0, amounts.jobLoss, 0.01)
             assertEquals(12.0 * amounts.monthlyIncome, amounts.jobLoss, 0.01)
-            assertEquals(amounts.jobLoss, raised.netWorth - jobLoss.netWorth, 0.01)
-            assertEquals(amounts.jobLoss, raised.fidelityCapital - jobLoss.fidelityCapital, 0.01)
-            assertEquals(maxOf(0.0, raisedCapital - amounts.jobLoss),
-                viewModel.simulatedTrajectory.value.first().accumulatedCapital, 0.01)
+            assertEquals(raised.netWorth, jobLoss.netWorth, 0.01)
+            assertEquals(raised.fidelityCapital, jobLoss.fidelityCapital, 0.01)
+            assertEquals(raised.totalAssets, jobLoss.totalAssets, 0.01)
+            assertEquals(raised.emergencyFund, jobLoss.emergencyFund, 0.01)
+            assertEquals(raised.debtRatio, jobLoss.debtRatio, 0.01)
+            val signedStart = liquid + financial - 100_000.0
+            val trajectory = viewModel.simulatedTrajectory.value
+            assertEquals(raisedCapital, trajectory[0].accumulatedCapital, 0.01)
+            assertEquals(maxOf(0.0, signedStart - 600_000.0), trajectory[1].accumulatedCapital, 0.01)
+            assertEquals(signedStart - 600_000.0 + 840_000.0, trajectory[2].accumulatedCapital, 0.01)
             assertEquals(raised.annualIncome, jobLoss.annualIncome, 0.01)
             assertEquals(input, viewModel.inputData.value)
             assertEquals(baseMetrics, viewModel.metrics.value)

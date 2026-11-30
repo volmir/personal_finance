@@ -1,6 +1,8 @@
 package com.example
 
 import com.example.domain.FinancialMetricEvaluator
+import com.example.domain.ScenarioConstants
+import com.example.domain.calculateScenarioAmounts
 import com.example.util.Formatters
 import com.example.util.localization.AppLanguage
 import com.example.util.localization.getAppStrings
@@ -9,6 +11,30 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AppLanguageTest {
+    @Test
+    fun jobLossCopyDescribesIncomeRecoveryAndShowsLostIncomeInEveryLanguage() {
+        val expected = mapOf(
+            AppLanguage.RU to ("затем восстанавливается" to "Недополученный доход:"),
+            AppLanguage.EN to ("then income resumes" to "Lost income:"),
+            AppLanguage.DE to ("danach wird es wieder bezogen" to "Entgangenes Einkommen:"),
+            AppLanguage.FR to ("puis reprise des revenus" to "Revenus perdus :"),
+            AppLanguage.IT to ("poi il reddito riprende" to "Reddito perso:"),
+            AppLanguage.ES to ("luego se recuperan" to "Ingresos perdidos:")
+        )
+        val lostIncome = calculateScenarioAmounts(6_000.0, 0.0, salaryIncrease20 = true).jobLoss
+        assertEquals(86_400.0, lostIncome, 0.0)
+        for (language in AppLanguage.entries) {
+            val strings = getAppStrings(language)
+            val (recovery, label) = expected.getValue(language)
+            val months = strings.formatThreshold(ScenarioConstants.JOB_LOSS_MONTHS)
+            val amount = Formatters.formatMoney(lostIncome, "$", language)
+            val parameter = strings.scenarioJobLossParam(months)
+            assertTrue(parameter.contains("12"))
+            assertTrue(parameter.endsWith(recovery))
+            assertEquals("$label $amount", strings.scenarioJobLossDesc(amount))
+        }
+    }
+
     @Test
     fun assessmentMethodologyAndExpenseAvailabilityAreLocalized() {
         val expected = mapOf(

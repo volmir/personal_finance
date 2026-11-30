@@ -175,7 +175,8 @@ class MainViewModelRobolectricTest {
             viewModel.resetSimulation()
             viewModel.updateInputData {
                 it.copy(monthlyIncome = 6_000.0, monthlyExpenses = 4_800.0, liquidAssets = liquid,
-                    financialAssets = financial, propertyAssets = 1_000.0, liabilities = 0.0)
+                    financialAssets = financial, propertyAssets = 1_000.0, liabilities = 0.0,
+                    nominalReturnPercent = 0.0, inflationPercent = 0.0)
             }
             val input = viewModel.inputData.value
             val base = viewModel.metrics.value
@@ -183,12 +184,16 @@ class MainViewModelRobolectricTest {
             viewModel.toggleScenario("job_loss")
 
             assertEquals(7_200.0, viewModel.simulatedMetrics.value.annualIncome / 12.0, 0.0)
-            assertEquals(86_400.0, base.netWorth - viewModel.simulatedMetrics.value.netWorth, 0.0)
+            assertEquals(base.netWorth, viewModel.simulatedMetrics.value.netWorth, 0.0)
+            assertEquals(maxOf(0.0, liquid + financial - 57_600.0),
+                viewModel.simulatedTrajectory.value[1].accumulatedCapital, 0.0)
 
             viewModel.toggleScenario("pos_inheritance")
             viewModel.toggleScenario("pos_property_sale")
             viewModel.toggleScenario("large_expense")
-            assertEquals(base.netWorth - 86_400.0 + 72_000.0 - 30_000.0, viewModel.simulatedMetrics.value.netWorth, 0.0)
+            assertEquals(base.netWorth + 72_000.0 - 30_000.0, viewModel.simulatedMetrics.value.netWorth, 0.0)
+            assertEquals(liquid + financial + 72_000.0 + 1_000.0 - 30_000.0,
+                viewModel.simulatedTrajectory.value[0].accumulatedCapital, 0.0)
             assertEquals(base, viewModel.metrics.value)
             assertEquals(input, viewModel.inputData.value)
         }

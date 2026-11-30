@@ -11,6 +11,7 @@ object ScenarioConstants {
     const val CHILDREN_EXPENSE_REDUCTION_PERCENT = 25.0
     const val CHILDREN_SELF_SUFFICIENT_YEARS = 18.0
     const val JOB_LOSS_MONTHS = 12.0
+    internal const val JOB_LOSS_DURATION_YEARS = JOB_LOSS_MONTHS / 12.0
     const val MARKET_CRASH_PERCENT = 30.0
     const val MORTGAGE_INCOME_PERCENT = 35.0
     const val MORTGAGE_DURATION_YEARS = 20.0

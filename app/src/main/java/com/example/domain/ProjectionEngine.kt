@@ -11,6 +11,11 @@ import kotlin.math.expm1
 import kotlin.math.ln1p
 import kotlin.math.pow
 
+data class AnnualIncomeReduction(
+    val annualAmount: Double,
+    val durationYears: Double
+)
+
 data class ProjectionParams(
     val currentAge: Int,
     val lifeExpectancy: Int,
@@ -24,7 +29,8 @@ data class ProjectionParams(
     val financialAssets: Double = 0.0,
     val liquidAssets: Double = 0.0,
     val capitalGainsTaxPercent: Double = 0.0,
-    val isAgeValid: Boolean = true
+    val isAgeValid: Boolean = true,
+    val annualIncomeReduction: AnnualIncomeReduction? = null
 ) {
     companion object {
         internal fun fireStartCapital(input: FinancialInputData, uncoveredScenarioDebt: Double = 0.0): Double {
@@ -44,7 +50,8 @@ data class ProjectionParams(
             deferredStartYears: Double = 18.0,
             extraMonthlyCashFlow: Double = 0.0,
             today: LocalDate = LocalDate.now(),
-            uncoveredScenarioDebt: Double = 0.0
+            uncoveredScenarioDebt: Double = 0.0,
+            annualIncomeReduction: AnnualIncomeReduction? = null
         ): ProjectionParams {
             val computedAge = FinanceCalculator.calculateAge(input.birthDate, today)
             val isAgeValid = computedAge != null
@@ -69,7 +76,8 @@ data class ProjectionParams(
                 financialAssets = input.financialAssets,
                 liquidAssets = input.liquidAssets,
                 capitalGainsTaxPercent = FinancialInputLimits.clampTaxPercent(input.capitalGainsTaxPercent),
-                isAgeValid = isAgeValid
+                isAgeValid = isAgeValid,
+                annualIncomeReduction = annualIncomeReduction
             )
         }
     }
@@ -127,7 +135,10 @@ class ProjectionEngine(val params: ProjectionParams) {
     val ongoingAnnualCashFlow: Double = params.annualCashFlow + effectiveTemp
     val deferredReduction: Double = params.deferredAnnualExpenseReduction.coerceAtMost(ongoingAnnualExpenses)
     val deferredStartYears: Double = params.deferredStartYears
-    private val cashFlowBoundaries = (params.temporaryExpenses.map { it.durationYears } + deferredStartYears)
+    private val cashFlowBoundaries = (
+        params.temporaryExpenses.map { it.durationYears } + deferredStartYears +
+            listOfNotNull(params.annualIncomeReduction?.durationYears)
+        )
         .filter { it > 0.0 }.distinct().sorted()
 
     internal fun taxInfo(t: Double): TaxInfo = taxInfo(t, retirementPresentValue(t))
@@ -211,7 +222,8 @@ class ProjectionEngine(val params: ProjectionParams) {
             if (t < it.durationYears) it.annualAmount else 0.0
         }
         val reduction = if (t >= deferredStartYears) deferredReduction else 0.0
-        return ongoingAnnualCashFlow - temporaryExpenses + reduction
+        val lostIncome = params.annualIncomeReduction?.takeIf { t < it.durationYears }?.annualAmount ?: 0.0
+        return ongoingAnnualCashFlow - temporaryExpenses + reduction - lostIncome
     }
 
     /**
