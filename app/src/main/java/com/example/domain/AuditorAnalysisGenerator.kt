@@ -3,8 +3,11 @@ package com.example.domain
 import com.example.data.model.CalculatedMetrics
 import com.example.data.model.FinancialInputData
 import com.example.domain.model.AuditIndicatorStatus
+import com.example.domain.model.FinancialAssessmentId
+import com.example.domain.model.FinancialAssessmentResult
 import com.example.util.Formatters
 import com.example.util.localization.AppLanguage
+import com.example.util.localization.AppStrings
 import com.example.util.localization.getAppStrings
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -34,7 +37,7 @@ data class GroupedAuditOpinion(
         return buildString {
             appendLine(strings.auditShareHeaderTitle)
             appendLine("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
-            appendLine(String.format(Locale.ROOT, strings.auditShareScoreLine, Formatters.formatScore(metrics.scores.totalScore, lang = lang)))
+            appendLine(FinancialAssessmentSummaryGenerator.generate(metrics.scores, inputData, metrics, lang).text)
             appendLine(String.format(Locale.ROOT, strings.auditShareTotalCountLine, totalCount))
             appendLine()
 
@@ -397,6 +400,45 @@ object AuditorAnalysisGenerator {
         )
     }
 
+    fun generateScoreReport(
+        inputData: FinancialInputData,
+        metrics: CalculatedMetrics,
+        lang: AppLanguage
+    ): String {
+        val strings = getAppStrings(lang)
+        val scores = metrics.scores
+        val components = scores.components
+        val summary = FinancialAssessmentSummaryGenerator.generate(scores, inputData, metrics, lang)
+
+        fun componentScore(id: FinancialAssessmentId): String =
+            components.scoreOf(id)?.let { "$it/10" } ?: strings.scoreUnavailable
+
+        return String.format(
+            Locale.ROOT,
+            strings.shareScoreReportTemplate,
+            formatExportTotalScore(scores, lang, strings),
+            componentScore(FinancialAssessmentId.SAVINGS_RATE),
+            Formatters.formatPercent(metrics.savingsRate, lang),
+            componentScore(FinancialAssessmentId.SAFETY_MONTHS),
+            Formatters.formatRatio(metrics.safetyMonths, lang),
+            componentScore(FinancialAssessmentId.DEBT_RATIO),
+            Formatters.formatRatio(metrics.debtRatio, lang),
+            componentScore(FinancialAssessmentId.CFS),
+            Formatters.formatRatio(metrics.financialFreedomRatio, lang),
+            Formatters.formatFireYearsToRetirement(metrics.yearsToRetirement, metrics.fireStatus, lang),
+            Formatters.formatFireRetirementAge(metrics.retirementAge, metrics.fireStatus, lang),
+            summary.text
+        )
+    }
+
+    private fun formatExportTotalScore(
+        scores: FinancialAssessmentResult,
+        lang: AppLanguage,
+        strings: AppStrings
+    ): String = scores.totalScore?.let {
+        "${Formatters.formatScore(it, lang)} ${strings.scoresGaugeOutOf(10)}"
+    } ?: strings.scoreUnavailable
+
     /**
      * Экспорт в кратком текстовом виде 4 ключевых блоков:
      * 1. Исходные данные
@@ -412,6 +454,12 @@ object AuditorAnalysisGenerator {
         val currency = inputData.currencySymbol
         val strings = getAppStrings(lang)
         val cfsDesc = FinanceCalculator.getCfsStageDescription(metrics.financialFreedomRatio, lang)
+        val scores = metrics.scores
+        val summary = FinancialAssessmentSummaryGenerator.generate(scores, inputData, metrics, lang)
+
+        fun componentScore(id: FinancialAssessmentId): String =
+            scores.components.scoreOf(id)?.let { strings.scoreSlashOutOfTen(it.toString()) }
+                ?: strings.scoreUnavailable
 
         return buildString {
             appendLine(strings.exportHeaderTitle)
@@ -437,11 +485,12 @@ object AuditorAnalysisGenerator {
             appendLine(String.format(Locale.ROOT, strings.exportEffectiveTaxLine, Formatters.formatPercent(metrics.effectiveCapitalGainsTaxRate, lang)))
             appendLine()
             appendLine(strings.exportSection3Title)
-            appendLine(String.format(Locale.ROOT, strings.exportScoreTotalLine, Formatters.formatScore(metrics.scores.totalScore, lang)))
-            appendLine(String.format(Locale.ROOT, strings.exportScoreSavingsRateLine, metrics.scores.savingsRateScore))
-            appendLine(String.format(Locale.ROOT, strings.exportScoreSafetyMonthsLine, metrics.scores.safetyMonthsScore))
-            appendLine(String.format(Locale.ROOT, strings.exportScoreDebtRatioLine, metrics.scores.debtRatioScore))
-            appendLine(String.format(Locale.ROOT, strings.exportScoreCfsLine, metrics.scores.cfsScore))
+            appendLine(String.format(Locale.ROOT, strings.exportScoreTotalLine, formatExportTotalScore(scores, lang, strings)))
+            appendLine(summary.text)
+            appendLine(String.format(Locale.ROOT, strings.exportScoreSavingsRateLine, componentScore(FinancialAssessmentId.SAVINGS_RATE)))
+            appendLine(String.format(Locale.ROOT, strings.exportScoreSafetyMonthsLine, componentScore(FinancialAssessmentId.SAFETY_MONTHS)))
+            appendLine(String.format(Locale.ROOT, strings.exportScoreDebtRatioLine, componentScore(FinancialAssessmentId.DEBT_RATIO)))
+            appendLine(String.format(Locale.ROOT, strings.exportScoreCfsLine, componentScore(FinancialAssessmentId.CFS)))
             appendLine()
             appendLine(strings.exportSection4Title)
             appendLine(String.format(Locale.ROOT, strings.exportCfsLine, Formatters.formatRatio(metrics.financialFreedomRatio, lang), cfsDesc))

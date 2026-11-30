@@ -6,6 +6,7 @@ import com.example.domain.FinanceCalculator
 import com.example.domain.FinancialMetricEvaluator
 import com.example.domain.ProjectionParams
 import com.example.domain.model.AuditIndicatorStatus
+import com.example.domain.model.FinancialAssessmentId
 import com.example.ui.theme.ScoreColorEvaluator
 import com.example.ui.theme.SuccessGreen
 import com.example.util.localization.AppLanguage
@@ -117,7 +118,7 @@ class CapitalAndAuditConsistencyTest {
 
     @Test
     fun `calculated total remains green with neutral CFS at both ends of the neutral interval`() {
-        for (cfs in listOf(2.0, 3.0, 4.99)) {
+        for ((cfs, expectedTotal) in listOf(2.0 to 8.3, 3.0 to 8.4, 4.99 to 8.7)) {
             val input = FinancialInputData.usAverageData().copy(
                 monthlyIncome = 10_000.0, monthlyExpenses = 5_000.0,
                 liquidAssets = 60_000.0, financialAssets = cfs * 60_000.0 - 60_000.0,
@@ -126,10 +127,12 @@ class CapitalAndAuditConsistencyTest {
             val metrics = FinanceCalculator.calculate(input, today = today)
             assertEquals(cfs, metrics.financialFreedomRatio, 0.0)
             assertEquals(AuditIndicatorStatus.NEUTRAL, FinancialMetricEvaluator.getCfsStatus(metrics.financialFreedomRatio))
-            assertEquals(6, metrics.scores.cfsScore)
-            assertEquals(8.2, metrics.scores.totalScore, 0.0)
-            assertEquals(AuditIndicatorStatus.POSITIVE, FinancialMetricEvaluator.getTotalScoreStatus(metrics.scores.totalScore))
-            assertEquals(SuccessGreen, ScoreColorEvaluator.getTotalScoreColor(metrics.scores.totalScore))
+            assertEquals(6, metrics.scores.components.scoreOf(FinancialAssessmentId.CFS))
+            // FA-06: all three previously scored 8.2. Fidelity now distinguishes their capital.
+            val total = requireNotNull(metrics.scores.totalScore)
+            assertEquals(expectedTotal, total, 0.0)
+            assertEquals(AuditIndicatorStatus.POSITIVE, metrics.scores.overallStatus)
+            assertEquals(SuccessGreen, ScoreColorEvaluator.getTotalScoreColor(total))
         }
     }
 }

@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -130,7 +131,7 @@ class FinanceAppRobolectricTest {
         composeRule.setContent { FinanceApp(viewModel) }
 
         composeRule.runOnIdle {
-            val score = viewModel.metrics.value.scores.totalScore
+            val score = requireNotNull(viewModel.metrics.value.scores.totalScore)
             val lang = viewModel.appLanguage.value
             val badgeText = getAppStrings(lang).scoreSlashOutOfTen(
                 Formatters.formatScore(score, lang = lang)
@@ -281,6 +282,62 @@ class FinanceAppRobolectricTest {
         composeRule.onNodeWithTag("fire_sim_years_value", useUnmergedTree = true)
             .assertTextEquals(Formatters.formatFireSimulationComparison(base, simulated, 1, lang).years)
 
+        val score = Formatters.formatScore(requireNotNull(base.scores.totalScore), lang)
+        assertNotEquals(base.scores.totalScore, simulated.scores.totalScore)
+        val strings = getAppStrings(lang)
+        val badge = hasAnyAncestor(hasTestTag("topbar_score_badge"))
+        composeRule.onNode(badge and hasText(strings.scoreSlashOutOfTen(score)), useUnmergedTree = true)
+            .assertIsDisplayed()
+        composeRule.onNodeWithTag("nav_item_scores").performClick()
+        composeRule.onNode(badge and hasText(strings.scoreSlashOutOfTen(score)), useUnmergedTree = true)
+            .assertIsDisplayed()
+        composeRule.onNode(hasAnyAncestor(hasTestTag("score_gauge")) and hasText(score), useUnmergedTree = true)
+            .assertIsDisplayed()
+
+    }
+
+    @Test
+    fun `unavailable base total uses a neutral accessible badge and no gauge or unavailable progress`() {
+        val viewModel = createViewModel()
+        viewModel.updateInputData {
+            it.copy(
+                monthlyIncome = 0.0,
+                monthlyExpenses = 0.0,
+                liquidAssets = 0.0,
+                financialAssets = 0.0,
+                propertyAssets = 0.0,
+                liabilities = 0.0
+            )
+        }
+        composeRule.setContent { FinanceApp(viewModel) }
+        composeRule.onNodeWithTag("nav_item_scores").performClick()
+
+        val strings = getAppStrings(viewModel.appLanguage.value)
+        composeRule.onNodeWithTag("topbar_score_badge")
+            .assertIsDisplayed()
+            .assertContentDescriptionEquals(strings.scoreUnavailable)
+        composeRule.onNode(
+            hasAnyAncestor(hasTestTag("topbar_score_badge")) and hasText(strings.metricUnavailableValue),
+            useUnmergedTree = true
+        ).assertIsDisplayed()
+        composeRule.onNode(
+            hasAnyAncestor(hasTestTag("audit_score_header_card")) and hasText(strings.scoreUnavailable),
+            useUnmergedTree = true
+        ).assertIsDisplayed()
+        composeRule.onNodeWithTag("score_gauge").assertDoesNotExist()
+        composeRule.onNodeWithText(strings.scoresTotalResult(Formatters.formatScore(0.0, viewModel.appLanguage.value)))
+            .assertDoesNotExist()
+
+        val list = composeRule.onNode(hasScrollAction())
+        list.performScrollToNode(hasTestTag("score_cfs"))
+        for (tag in listOf("score_savings_rate", "score_safety_months", "score_cfs")) {
+            composeRule.onNode(
+                hasAnyAncestor(hasTestTag(tag)) and hasText(strings.scoreUnavailable),
+                useUnmergedTree = true
+            ).assertExists()
+            composeRule.onNodeWithTag("${tag}_progress").assertDoesNotExist()
+        }
+        composeRule.onNodeWithTag("score_debt_ratio_progress").assertExists()
     }
 
     @Test

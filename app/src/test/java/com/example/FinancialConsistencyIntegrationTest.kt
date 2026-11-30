@@ -370,7 +370,7 @@ class FinancialConsistencyIntegrationTest {
             metrics.capitalGainsTaxPercent,
             metrics.effectiveCapitalGainsTaxRate,
             metrics.capitalGainsGainSharePercent,
-            metrics.scores.totalScore,
+            requireNotNull(metrics.scores.totalScore),
             metrics.fidelityRatio,
             metrics.fidelityPercent
         )

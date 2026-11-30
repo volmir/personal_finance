@@ -6,7 +6,8 @@ import com.example.domain.AuditorAnalysisGenerator
 import com.example.domain.FinanceCalculator
 import com.example.domain.FinancialMetricEvaluator
 import com.example.domain.model.AuditIndicatorStatus
-import com.example.ui.theme.ScoreColorEvaluator
+import com.example.domain.FinancialAssessmentSummaryGenerator
+import com.example.domain.model.FinancialAssessmentId
 import com.example.util.Formatters
 import com.example.util.localization.AppLanguage
 import org.junit.Assert.assertEquals
@@ -380,39 +381,80 @@ class AuditorAnalysisTest {
             assertFalse(export.contains("años años"))
 
             val scores = metrics.scores
-            val statusDesc = ScoreColorEvaluator.getTotalScoreStatusDescription(scores.totalScore, strings)
-            val scoreReport = String.format(
-                java.util.Locale.ROOT,
-                strings.shareScoreReportTemplate,
-                Formatters.formatScore(scores.totalScore, lang = lang),
-                scores.savingsRateScore,
-                Formatters.formatPercent(metrics.savingsRate, lang),
-                scores.safetyMonthsScore,
-                Formatters.formatRatio(metrics.safetyMonths, lang),
-                scores.debtRatioScore,
-                Formatters.formatRatio(metrics.debtRatio, lang),
-                scores.cfsScore,
-                Formatters.formatRatio(metrics.financialFreedomRatio, lang),
-                Formatters.formatFireYearsToRetirement(metrics.yearsToRetirement, metrics.fireStatus, lang),
-                Formatters.formatFireRetirementAge(metrics.retirementAge, metrics.fireStatus, lang),
-                statusDesc
-            )
+            val statusDesc = FinancialAssessmentSummaryGenerator.generate(scores, input, metrics, lang).text
+            val scoreReport = AuditorAnalysisGenerator.generateScoreReport(input, metrics, lang)
             val reportLines = scoreReport.lines()
+            val total = Formatters.formatScore(requireNotNull(scores.totalScore), lang)
+            val totalWithScale = "$total ${strings.scoresGaugeOutOf(10)}"
+            assertTrue(reportLines[1].endsWith(totalWithScale))
             assertEquals("$lang: status follows total score", statusDesc, reportLines[2])
+            val exportLines = export.lines()
+            val totalIndex = exportLines.indexOf(strings.exportSection3Title) + 1
+            assertTrue(exportLines[totalIndex].endsWith(totalWithScale))
+            assertEquals(statusDesc, exportLines[totalIndex + 1])
+            assertEquals(statusDesc, share.lines()[2])
+            assertFalse(share.contains(totalWithScale))
+            assertFalse(share.contains(Regex("""(?:^|\s)\d+\s*/\s*10(?:\s|$)""")))
             assertEquals(
                 "$lang: status occurs exactly once", 1,
                 scoreReport.windowed(statusDesc.length).count { it == statusDesc }
             )
-            assertTrue(
-                "$lang: component scores follow status",
-                reportLines[3].endsWith(": ${scores.savingsRateScore}/10 (${Formatters.formatPercent(metrics.savingsRate, lang)})")
+            val components = listOf(
+                FinancialAssessmentId.SAVINGS_RATE to Formatters.formatPercent(metrics.savingsRate, lang),
+                FinancialAssessmentId.SAFETY_MONTHS to Formatters.formatRatio(metrics.safetyMonths, lang),
+                FinancialAssessmentId.DEBT_RATIO to Formatters.formatRatio(metrics.debtRatio, lang),
+                FinancialAssessmentId.CFS to Formatters.formatRatio(metrics.financialFreedomRatio, lang)
             )
+            for ((index, component) in components.withIndex()) {
+                val (id, value) = component
+                val score = requireNotNull(scores.components.scoreOf(id))
+                assertTrue("$lang: ${id.stableId} follows status", reportLines[3 + index].contains("$score/10 ($value"))
+                assertTrue(exportLines[totalIndex + 2 + index].endsWith(strings.scoreSlashOutOfTen(score.toString())))
+            }
             assertFalse(scoreReport.contains("лет лет"))
             assertFalse(scoreReport.contains("yrs yrs"))
             assertFalse(scoreReport.contains("Jahren Jahren"))
             assertFalse(scoreReport.contains("ans ans"))
             assertFalse(scoreReport.contains("anni anni"))
             assertFalse(scoreReport.contains("años años"))
+        }
+    }
+
+    @Test
+    fun `exports localize unavailable totals and components without substituting a numeric score`() {
+        val input = FinancialInputData(
+            monthlyIncome = 0.0,
+            monthlyExpenses = 0.0,
+            liquidAssets = 0.0,
+            financialAssets = 0.0,
+            propertyAssets = 0.0,
+            liabilities = 0.0
+        )
+        val metrics = FinanceCalculator.calculate(input, today = java.time.LocalDate.of(2026, 11, 6))
+        for (lang in AppLanguage.values()) {
+            val strings = com.example.util.localization.getAppStrings(lang)
+            val report = AuditorAnalysisGenerator.generateScoreReport(input, metrics, lang)
+            val results = AuditorAnalysisGenerator.generateExportSummary(input, metrics, lang)
+            val audit = AuditorAnalysisGenerator.generate(input, metrics, lang)
+                .toFormattedShareText(input, metrics, lang)
+            val unavailable = strings.scoreUnavailable
+            val reportScores = report.lines().slice(1..6)
+            val resultScores = results.lineSequence().dropWhile { it != strings.exportSection3Title }
+                .drop(1).take(6).toList()
+
+            for (lines in listOf(reportScores, resultScores)) {
+                assertTrue("$lang total", lines[0].endsWith(unavailable))
+                assertEquals("$lang brief summary", strings.assessmentSummaryStatusUnavailable, lines[1])
+                assertTrue("$lang savings rate", lines[2].contains(unavailable))
+                assertTrue("$lang safety months", lines[3].contains(unavailable))
+                assertFalse("$lang debt score is available", lines[4].contains(unavailable))
+                assertTrue("$lang CFS", lines[5].contains(unavailable))
+                assertFalse("$lang raw null", lines.any { it.contains("null") })
+            }
+            assertTrue(reportScores[4].contains("10/10"))
+            assertTrue(resultScores[4].endsWith(strings.scoreSlashOutOfTen("10")))
+            assertEquals(strings.assessmentSummaryStatusUnavailable, audit.lines()[2])
+            assertFalse(audit.contains(unavailable))
         }
     }
 

@@ -68,11 +68,11 @@ The application is structured into 4 cohesive functional tabs:
 Cash flow and savings rate equal to zero are negative indicators. A zero net worth is neutral; positive net worth is positive when it represents at least 50% of total assets. Fidelity is unavailable when the birth date is invalid or its income-based target is zero. Further boundary rules are documented in [APP_DESCRIPTION.md](./APP_DESCRIPTION.md).
 
 ### 3. Scores & Auditor Opinion
-- **Financial Health Score:** Overall score from **0 to 10**: CFS 45%, savings rate 25%, emergency-fund runway and debt ratio 15% each.
+- **Financial Health Score:** The working version calculates an overall score from **0 to 10** across four groups with weights of 25% for budget, 25% for reserves, 15% for debt, and 35% for capital. Real return is a forecast assumption outside the total. See the [assessment methodology](docs/financial-assessment-methodology.md).
 - **Component Progress Indicators:** Individual ratings for each key pillar.
 - **Automated Auditor Opinion:** Qualitative analysis classifying indicators into **Positive (🟢)**, **Neutral (🟡)**, and **Risk/Negative (🔴)** zones.
 - **Shareable Reports:** Generate and share the financial summary and auditor opinion using Android's share menu.
-- **Score Rules:** The total is rounded to one decimal place before its status is selected. A neutral CFS can coexist with a green total score; the 6.0 cap applies only when the CFS component score is below 5.
+- **Score Rules:** The total is rounded to one decimal place before its status is selected. The 6.0 cap applies to negative net worth or liabilities without assets. All-zero financial data gives an unavailable total.
 
 ### 4. FIRE & Pension Simulator
 - **FIRE Method:** Projects capital accumulation and drawdown through the selected life-expectancy age at a constant real return. Target capital is calculated as the present value of future expenses; the 4% rule and Trinity Study are not used.

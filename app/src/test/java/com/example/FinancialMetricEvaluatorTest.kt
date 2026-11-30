@@ -5,6 +5,7 @@ import com.example.domain.AuditorAnalysisGenerator
 import com.example.domain.FinanceCalculator
 import com.example.domain.FinancialMetricEvaluator
 import com.example.domain.model.AuditIndicatorStatus
+import com.example.domain.model.FinancialAssessmentId
 import com.example.ui.theme.AlertRed
 import com.example.ui.theme.ScoreColorEvaluator
 import com.example.ui.theme.StatusColors
@@ -16,6 +17,7 @@ import com.example.util.localization.StringsRu
 import com.example.util.localization.getAppStrings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -64,17 +66,16 @@ class FinancialMetricEvaluatorTest {
             val liabilities: Double,
             val expectedNetWorth: Double,
             val expectedCfs: Double,
-            val expectedSafety: Double,
-            val expectedScore: Int
+            val expectedSafety: Double
         )
 
         val cases = listOf(
-            Case(100.0, 0.0, 0.0, 100.0, 30.0, 12.0, 10),
-            Case(0.0, 0.0, 100.0, -100.0, -1.0, 0.0, 0),
-            Case(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 2),
+            Case(100.0, 0.0, 0.0, 100.0, 30.0, 12.0),
+            Case(0.0, 0.0, 100.0, -100.0, -1.0, 0.0),
+            Case(0.0, 0.0, 0.0, 0.0, 0.0, 0.0),
             // Safety months depend on the emergency fund, independently of net worth.
-            Case(100.0, 0.0, 200.0, -100.0, -1.0, 12.0, 0),
-            Case(0.0, 100.0, 0.0, 100.0, 30.0, 0.0, 10)
+            Case(100.0, 0.0, 200.0, -100.0, -1.0, 12.0),
+            Case(0.0, 100.0, 0.0, 100.0, 30.0, 0.0)
         )
 
         for (case in cases) {
@@ -89,7 +90,8 @@ class FinancialMetricEvaluatorTest {
             assertEquals(case.expectedNetWorth, metrics.netWorth, 0.0)
             assertEquals(case.expectedSafety, metrics.safetyMonths, 0.0)
             assertEquals(case.expectedCfs, metrics.financialFreedomRatio, 0.0)
-            assertEquals(case.expectedScore, metrics.scores.cfsScore)
+            // FA-06: legacy CFS scores 10, 0 and 2 become unavailable at zero expenses.
+            assertNull(metrics.scores.components.scoreOf(FinancialAssessmentId.CFS))
 
             for (lang in AppLanguage.values()) {
                 val strings = getAppStrings(lang)
@@ -145,9 +147,9 @@ class FinancialMetricEvaluatorTest {
         assertEquals(1_200_000.0, metrics.netWorth, 0.01)
         assertEquals(2.0, metrics.financialFreedomRatio, 0.01)
         // При КФС = 2.0 попадает в полуинтервал [2, 5): балл 6, статус нейтральный.
-        assertEquals(6, metrics.scores.cfsScore)
+        assertEquals(6, metrics.scores.components.scoreOf(FinancialAssessmentId.CFS))
         assertEquals(AuditIndicatorStatus.NEUTRAL, FinancialMetricEvaluator.getCfsStatus(metrics.financialFreedomRatio))
-        assertEquals(AuditIndicatorStatus.NEUTRAL, FinancialMetricEvaluator.getComponentScoreStatus(metrics.scores.cfsScore))
+        assertEquals(AuditIndicatorStatus.NEUTRAL, FinancialMetricEvaluator.getComponentScoreStatus(requireNotNull(metrics.scores.components.scoreOf(FinancialAssessmentId.CFS))))
         assertEquals(
             "КФС >= 2 и < 5 — Вы можете начать заниматься долгосрочными инвестициями",
             FinanceCalculator.getCfsStageDescription(metrics.financialFreedomRatio, AppLanguage.RU)
@@ -164,9 +166,9 @@ class FinancialMetricEvaluatorTest {
         val insolventMetrics = FinanceCalculator.calculate(insolventInput)
         assertTrue(insolventMetrics.netWorth < 0)
         assertTrue(insolventMetrics.financialFreedomRatio < 0)
-        assertEquals(0, insolventMetrics.scores.cfsScore)
+        assertEquals(0, insolventMetrics.scores.components.scoreOf(FinancialAssessmentId.CFS))
         assertEquals(AuditIndicatorStatus.NEGATIVE, FinancialMetricEvaluator.getCfsStatus(insolventMetrics.financialFreedomRatio))
-        assertEquals(AuditIndicatorStatus.NEGATIVE, FinancialMetricEvaluator.getComponentScoreStatus(insolventMetrics.scores.cfsScore))
+        assertEquals(AuditIndicatorStatus.NEGATIVE, FinancialMetricEvaluator.getComponentScoreStatus(requireNotNull(insolventMetrics.scores.components.scoreOf(FinancialAssessmentId.CFS))))
         assertEquals(
             "КФС < 0 — Вы в долгах",
             FinanceCalculator.getCfsStageDescription(insolventMetrics.financialFreedomRatio, AppLanguage.RU)
@@ -292,7 +294,7 @@ class FinancialMetricEvaluatorTest {
             )
         )
         assertEquals(Double.POSITIVE_INFINITY, noAssetsWithDebt.debtRatio, 0.0)
-        assertEquals(0, noAssetsWithDebt.scores.debtRatioScore)
+        assertEquals(0, noAssetsWithDebt.scores.components.scoreOf(FinancialAssessmentId.DEBT_RATIO))
         assertEquals(
             AuditIndicatorStatus.NEGATIVE,
             FinancialMetricEvaluator.getDebtRatioStatus(noAssetsWithDebt.debtRatio)
@@ -305,7 +307,7 @@ class FinancialMetricEvaluatorTest {
         val negInput = FinancialInputData(monthlyIncome = 50_000.0, monthlyExpenses = 60_000.0)
         val negMetrics = FinanceCalculator.calculate(negInput)
         assertTrue(negMetrics.savingsRate < 0.0)
-        assertEquals(0, negMetrics.scores.savingsRateScore)
+        assertEquals(0, negMetrics.scores.components.scoreOf(FinancialAssessmentId.SAVINGS_RATE))
         assertEquals(AuditIndicatorStatus.NEGATIVE, FinancialMetricEvaluator.getSavingsRateStatus(-5.0))
         assertEquals(0, FinancialMetricEvaluator.getSavingsRateScore(-5.0))
         assertEquals(AuditIndicatorStatus.NEGATIVE, FinancialMetricEvaluator.getSavingsRateStatus(0.0))
@@ -318,7 +320,7 @@ class FinancialMetricEvaluatorTest {
         val noIncomeInput = FinancialInputData(monthlyIncome = 0.0, monthlyExpenses = 50_000.0)
         val noIncomeMetrics = FinanceCalculator.calculate(noIncomeInput)
         assertEquals(-100.0, noIncomeMetrics.savingsRate, 0.0)
-        assertEquals(0, noIncomeMetrics.scores.savingsRateScore)
+        assertEquals(0, noIncomeMetrics.scores.components.scoreOf(FinancialAssessmentId.SAVINGS_RATE))
         val noIncomeOpinion = AuditorAnalysisGenerator.generate(noIncomeInput, noIncomeMetrics, AppLanguage.RU)
         val noIncomeSr = (noIncomeOpinion.positive + noIncomeOpinion.neutral + noIncomeOpinion.negative)
             .first { it.id == "savings_rate" }
@@ -330,7 +332,7 @@ class FinancialMetricEvaluatorTest {
         val neutralInput8 = FinancialInputData(monthlyIncome = 100_000.0, monthlyExpenses = 92_000.0)
         val neutralMetrics8 = FinanceCalculator.calculate(neutralInput8)
         assertEquals(8.0, neutralMetrics8.savingsRate, 0.01)
-        assertEquals(6, neutralMetrics8.scores.savingsRateScore) // 5..7 диапазон (желтый)
+        assertEquals(6, neutralMetrics8.scores.components.scoreOf(FinancialAssessmentId.SAVINGS_RATE)) // 5..7 диапазон (желтый)
         val opinion8 = AuditorAnalysisGenerator.generate(neutralInput8, neutralMetrics8, AppLanguage.RU)
         val sr8 = (opinion8.positive + opinion8.neutral + opinion8.negative).first { it.id == "savings_rate" }
         assertEquals(AuditIndicatorStatus.NEUTRAL, sr8.status)
@@ -338,7 +340,7 @@ class FinancialMetricEvaluatorTest {
         val neutralInput20 = FinancialInputData(monthlyIncome = 100_000.0, monthlyExpenses = 80_000.0)
         val neutralMetrics20 = FinanceCalculator.calculate(neutralInput20)
         assertEquals(20.0, neutralMetrics20.savingsRate, 0.01)
-        assertEquals(7, neutralMetrics20.scores.savingsRateScore)
+        assertEquals(7, neutralMetrics20.scores.components.scoreOf(FinancialAssessmentId.SAVINGS_RATE))
         assertEquals(AuditIndicatorStatus.NEUTRAL, FinancialMetricEvaluator.getSavingsRateStatus(20.0))
         val opinion20 = AuditorAnalysisGenerator.generate(neutralInput20, neutralMetrics20, AppLanguage.RU)
         val sr20 = (opinion20.positive + opinion20.neutral + opinion20.negative).first { it.id == "savings_rate" }
@@ -348,7 +350,7 @@ class FinancialMetricEvaluatorTest {
         val posInput25 = FinancialInputData(monthlyIncome = 100_000.0, monthlyExpenses = 75_000.0)
         val posMetrics25 = FinanceCalculator.calculate(posInput25)
         assertEquals(25.0, posMetrics25.savingsRate, 0.01)
-        assertEquals(8, posMetrics25.scores.savingsRateScore) // 8..10 диапазон (зеленый)
+        assertEquals(8, posMetrics25.scores.components.scoreOf(FinancialAssessmentId.SAVINGS_RATE)) // 8..10 диапазон (зеленый)
         val opinion25 = AuditorAnalysisGenerator.generate(posInput25, posMetrics25, AppLanguage.RU)
         val sr25 = (opinion25.positive + opinion25.neutral + opinion25.negative).first { it.id == "savings_rate" }
         assertEquals(AuditIndicatorStatus.POSITIVE, sr25.status)
@@ -356,14 +358,11 @@ class FinancialMetricEvaluatorTest {
         assertEquals(AuditIndicatorStatus.POSITIVE, FinancialMetricEvaluator.getSavingsRateStatus(20.01))
         assertEquals(8, FinancialMetricEvaluator.getSavingsRateScore(20.01))
 
-        // Ноль теперь теряет прежние 5 баллов; ограничение при CFS < 5 сохраняется.
-        val zeroRateScores = FinanceCalculator.calculateScores(0.0, 7.0, 0.3, 5.0)
-        val positiveRateScores = FinanceCalculator.calculateScores(0.01, 7.0, 0.3, 5.0)
-        assertEquals(0, zeroRateScores.savingsRateScore)
-        assertEquals(5, positiveRateScores.savingsRateScore)
-        assertTrue(zeroRateScores.totalScore < positiveRateScores.totalScore)
-        assertEquals(6.0, FinanceCalculator.calculateTotalScore(10, 10, 10, 4), 0.0)
-        assertTrue(FinanceCalculator.calculateTotalScore(10, 10, 10, 5) > 6.0)
+        val zeroRateScores = FinanceCalculator.calculate(FinancialInputData(monthlyExpenses = 6_000.0)).scores
+        val positiveRateScores = FinanceCalculator.calculate(FinancialInputData(monthlyExpenses = 5_999.0)).scores
+        assertEquals(0, zeroRateScores.components.scoreOf(FinancialAssessmentId.SAVINGS_RATE))
+        assertEquals(5, positiveRateScores.components.scoreOf(FinancialAssessmentId.SAVINGS_RATE))
+        assertTrue(requireNotNull(zeroRateScores.totalScore) < requireNotNull(positiveRateScores.totalScore))
     }
 
     @Test

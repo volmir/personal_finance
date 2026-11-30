@@ -5,6 +5,7 @@ import com.example.domain.FinanceCalculator
 import com.example.domain.FinancialAssessmentAggregationInput
 import com.example.domain.FinancialAssessmentCalculator
 import com.example.domain.FinancialAssessmentInput
+import com.example.domain.FinancialMetricEvaluator
 import com.example.domain.model.AuditIndicatorStatus
 import com.example.domain.model.FinancialAssessmentCapReason
 import com.example.domain.model.FinancialAssessmentComponents
@@ -12,6 +13,11 @@ import com.example.domain.model.FinancialAssessmentGroup
 import com.example.domain.model.FinancialAssessmentId
 import com.example.domain.model.FinancialAssessmentResult
 import com.example.domain.model.FinancialAssessmentUnavailableReason
+import com.example.ui.theme.ScoreColorEvaluator
+import com.example.ui.theme.SuccessGreen
+import com.example.ui.theme.WarningYellow
+import com.example.util.Formatters
+import com.example.util.localization.AppLanguage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -331,7 +337,7 @@ class FinancialAssessmentAggregationTest {
         assertEquals(0, aggregationInput.currencyFractionDigits)
         assertTrue(aggregationInput.isAllZero)
 
-        val result = FinancialAssessmentCalculator.assess(source, metrics)
+        val result = metrics.scores
         assertNull(result.totalScore)
         assertEquals(FinancialAssessmentUnavailableReason.ALL_ZERO_INPUT, result.unavailableReason)
     }
@@ -565,25 +571,49 @@ class FinancialAssessmentAggregationTest {
     }
 
     @Test
-    fun `assess uses calculated components and leaves legacy total untouched`() {
-        val source = FinancialInputData(
-            birthDate = "1988-06-15",
-            monthlyIncome = 6_000.0,
-            monthlyExpenses = 3_000.0,
-            liquidAssets = 15_000.0,
-            financialAssets = 40_000.0,
-            propertyAssets = 280_000.0,
-            liabilities = 180_000.0
-        )
-        val metrics = FinanceCalculator.calculate(source, today = LocalDate.of(2026, 11, 1))
-        val legacyTotal = metrics.scores.totalScore
+    fun `rounded group aggregation and displayed total always agree on status`() {
+        for (budget in 0..10) {
+            for (reserve in 0..10) {
+                for (debt in 0..10) {
+                    for (capital in 0..10) {
+                        val result = aggregate(groups(budget, reserve, debt, capital))
+                        val formatted = Formatters.formatScore(total(result), AppLanguage.RU)
+                        val displayed = Formatters.parseDouble(formatted, AppLanguage.RU)
+                        assertEquals(
+                            "budget=$budget reserve=$reserve debt=$debt capital=$capital",
+                            result.overallStatus,
+                            FinancialMetricEvaluator.getTotalScoreStatus(displayed)
+                        )
+                    }
+                }
+            }
+        }
+    }
 
-        val result = FinancialAssessmentCalculator.assess(source, metrics)
+    @Test
+    fun `half up boundaries and exact 3_5 agree with formatted text and color`() {
+        val roundedYellow = aggregate(groups(budget = 4, reserve = 4, debt = 5, capital = 2))
+        val roundedGreen = aggregate(groups(budget = 7, reserve = 7, debt = 2, capital = 9))
 
-        assertEquals(FinancialAssessmentCalculator.calculate(source, metrics), result.components)
-        assertEquals(legacyTotal, metrics.scores.totalScore, 0.0)
-        assertTrue(result.isAvailable)
-        assertEquals(100, result.coveragePercent)
-        assertTrue(result.isComplete)
+        // Floating-point summation of these four weighted groups gives 3.4999999999999996.
+        val exactYellow = aggregate(groups(budget = 0, reserve = 2, debt = 6, capital = 6))
+        assertEquals(3.5, requireNotNull(exactYellow.rawScore), 0.0)
+        for (result in listOf(roundedYellow, exactYellow)) {
+            assertEquals("3,5", Formatters.formatScore(total(result), AppLanguage.RU))
+            assertEquals(WarningYellow, ScoreColorEvaluator.getTotalScoreColor(total(result)))
+        }
+        assertEquals("7,0", Formatters.formatScore(total(roundedGreen), AppLanguage.RU))
+        assertEquals(SuccessGreen, ScoreColorEvaluator.getTotalScoreColor(total(roundedGreen)))
+    }
+
+    @Test
+    fun `a neutral cfs score can coexist with a green total with moderate group scores`() {
+        val result = aggregate(groups(budget = 8, reserve = 9, debt = 8, capital = 6))
+        val cfs = requireNotNull(result.components.scoreOf(FinancialAssessmentId.CFS))
+        assertEquals(AuditIndicatorStatus.NEUTRAL, FinancialMetricEvaluator.getComponentScoreStatus(cfs))
+        // FA-06: 7.3 → 7.6 for these tiers. New group weights give raw 7.55.
+        assertEquals(7.6, total(result), 0.0)
+        assertEquals(AuditIndicatorStatus.POSITIVE, result.overallStatus)
+        assertEquals(SuccessGreen, ScoreColorEvaluator.getTotalScoreColor(total(result)))
     }
 }

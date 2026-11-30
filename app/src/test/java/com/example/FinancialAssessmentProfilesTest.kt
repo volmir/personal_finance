@@ -3,7 +3,6 @@ package com.example
 import com.example.data.model.FinancialInputData
 import com.example.data.model.FireStatus
 import com.example.domain.FinanceCalculator
-import com.example.domain.FinancialAssessmentCalculator
 import com.example.domain.model.AuditIndicatorStatus
 import com.example.domain.model.FinancialAssessmentCapReason
 import com.example.domain.model.FinancialAssessmentGroup
@@ -525,7 +524,7 @@ class FinancialAssessmentProfilesTest {
         assertEquals("$label realReturnPercent", base.realReturnPercent, metrics.realReturnPercent, 1e-9)
         assertEquals("$label fireStatus", profile.fireStatus, metrics.fireStatus)
 
-        val result = FinancialAssessmentCalculator.assess(profile.input, metrics)
+        val result = metrics.scores
         val expected = profile.expected
 
         assertEquals("$label component scores", expected.scores, result.components.components.map { it.score })
@@ -573,7 +572,7 @@ class FinancialAssessmentProfilesTest {
     fun `all profiles with available total have full component catalog in order`() {
         for (profile in profiles()) {
             val metrics = FinanceCalculator.calculate(profile.input, today = fixedToday)
-            val result = FinancialAssessmentCalculator.assess(profile.input, metrics)
+            val result = metrics.scores
             assertEquals(
                 "${profile.id} catalog",
                 FinancialAssessmentId.values().toList(),
@@ -598,7 +597,7 @@ class FinancialAssessmentProfilesTest {
     fun `invalid birth date keeps fidelity unavailable and reduces coverage`() {
         val profile = profiles().single { it.id == "invalidBirthDate45" }
         val metrics = FinanceCalculator.calculate(profile.input, today = fixedToday)
-        val result = FinancialAssessmentCalculator.assess(profile.input, metrics)
+        val result = metrics.scores
 
         assertNull("Fidelity is unavailable without a valid age", result.components.components
             .single { it.id.stableId == "fidelity" }.score)
@@ -612,7 +611,7 @@ class FinancialAssessmentProfilesTest {
     fun `all zero input has no total instead of a substituted zero`() {
         val profile = profiles().single { it.id == "allZero35" }
         val metrics = FinanceCalculator.calculate(profile.input, today = fixedToday)
-        val result = FinancialAssessmentCalculator.assess(profile.input, metrics)
+        val result = metrics.scores
 
         assertNull(result.totalScore)
         assertNull(result.rawScore)
@@ -630,18 +629,12 @@ class FinancialAssessmentProfilesTest {
         val high = profiles().single { it.id == "average45_return20" }
         val extreme = profiles().single { it.id == "average45_return80" }
 
-        val baseResult = FinancialAssessmentCalculator.assess(
-            base.input,
-            FinanceCalculator.calculate(base.input, today = fixedToday)
-        )
-        val highResult = FinancialAssessmentCalculator.assess(
-            high.input,
-            FinanceCalculator.calculate(high.input, today = fixedToday)
-        )
-        val extremeResult = FinancialAssessmentCalculator.assess(
-            extreme.input,
-            FinanceCalculator.calculate(extreme.input, today = fixedToday)
-        )
+        val baseResult = FinanceCalculator.calculate(base.input, today = fixedToday).scores
+        val highResult = FinanceCalculator.calculate(high.input, today = fixedToday).scores
+        val extremeResult = FinanceCalculator.calculate(extreme.input, today = fixedToday).scores
+        val highInflation = FinanceCalculator.calculate(
+            base.input.copy(inflationPercent = 20.0), today = fixedToday
+        ).scores
 
         assertEquals(8.7, requireNotNull(baseResult.totalScore), 0.0)
         assertEquals(baseResult.totalScore, highResult.totalScore)
@@ -650,6 +643,10 @@ class FinancialAssessmentProfilesTest {
         assertEquals(baseResult.coveragePercent, extremeResult.coveragePercent)
         assertEquals(baseResult.groups, highResult.groups)
         assertEquals(baseResult.groups, extremeResult.groups)
+        assertEquals(baseResult.totalScore, highInflation.totalScore)
+        assertEquals(baseResult.coveragePercent, highInflation.coveragePercent)
+        assertEquals(baseResult.groups, highInflation.groups)
+        assertEquals(0, highInflation.components.scoreOf(FinancialAssessmentId.REAL_RETURN))
 
         assertEquals(10, baseResult.components.components.single { it.id.stableId == "real_return" }.score)
         assertEquals(10, highResult.components.components.single { it.id.stableId == "real_return" }.score)
@@ -660,18 +657,26 @@ class FinancialAssessmentProfilesTest {
     }
 
     @Test
+    fun `higher monthly expenses change the base assessment even with the same forecast assumptions`() {
+        val profile = profiles().single { it.id == "average45" }
+        val base = FinanceCalculator.calculate(profile.input, today = fixedToday)
+        val updated = FinanceCalculator.calculate(
+            profile.input.copy(monthlyExpenses = profile.input.monthlyIncome), today = fixedToday
+        )
+
+        assertEquals(8.7, requireNotNull(base.scores.totalScore), 0.0)
+        // Budget drops to 0. CFS falls from tier 8 to tier 6. Other weighted tiers hold.
+        assertEquals(6.1, requireNotNull(updated.scores.totalScore), 0.0)
+        assertEquals(base.realReturnPercent, updated.realReturnPercent, 0.0)
+    }
+
+    @Test
     fun `excluding financial assets from the emergency fund changes only the reserve group`() {
         val included = profiles().single { it.id == "mortgage40" }
         val liquidOnly = profiles().single { it.id == "mortgage40_liquidOnlyReserve" }
 
-        val includedResult = FinancialAssessmentCalculator.assess(
-            included.input,
-            FinanceCalculator.calculate(included.input, today = fixedToday)
-        )
-        val liquidOnlyResult = FinancialAssessmentCalculator.assess(
-            liquidOnly.input,
-            FinanceCalculator.calculate(liquidOnly.input, today = fixedToday)
-        )
+        val includedResult = FinanceCalculator.calculate(included.input, today = fixedToday).scores
+        val liquidOnlyResult = FinanceCalculator.calculate(liquidOnly.input, today = fixedToday).scores
 
         assertEquals(10, includedResult.components.components.single { it.id.stableId == "safety_months" }.score)
         assertEquals(7, liquidOnlyResult.components.components.single { it.id.stableId == "safety_months" }.score)
@@ -697,7 +702,7 @@ class FinancialAssessmentProfilesTest {
     fun `fire profile is reached by the projection model and keeps a moderate assessment`() {
         val profile = profiles().single { it.id == "fire55" }
         val metrics = FinanceCalculator.calculate(profile.input, today = fixedToday)
-        val result = FinancialAssessmentCalculator.assess(profile.input, metrics)
+        val result = metrics.scores
 
         assertEquals(FireStatus.REACHED_NOW, metrics.fireStatus)
         assertEquals(0.0, metrics.yearsToRetirement, 0.0)
@@ -711,7 +716,7 @@ class FinancialAssessmentProfilesTest {
         for (id in listOf("negativeNetWorth40", "debtsWithoutAssets40")) {
             val profile = profiles().single { it.id == id }
             val metrics = FinanceCalculator.calculate(profile.input, today = fixedToday)
-            val result = FinancialAssessmentCalculator.assess(profile.input, metrics)
+            val result = metrics.scores
 
             assertTrue("$id raw is below the cap", requireNotNull(result.rawScore) < 6.0)
             assertTrue("$id cap does not change the score", result.capReasons.isEmpty())

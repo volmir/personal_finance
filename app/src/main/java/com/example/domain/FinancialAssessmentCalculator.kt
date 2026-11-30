@@ -194,13 +194,7 @@ object FinancialAssessmentCalculator {
         )
     }
 
-    /**
-     * Полный результат: компоненты, группы, покрытие, cap и итог.
-     * Старый [calculate] остаётся доступным и не меняет публичный итог приложения.
-     */
-    fun assess(source: FinancialInputData, metrics: CalculatedMetrics): FinancialAssessmentResult =
-        assess(FinancialAssessmentInput.from(source, metrics))
-
+    /** Полный результат: компоненты, группы, покрытие, cap и итог. */
     fun assess(input: FinancialAssessmentInput): FinancialAssessmentResult =
         aggregate(
             components = calculate(input),

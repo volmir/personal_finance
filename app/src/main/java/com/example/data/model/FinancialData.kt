@@ -1,5 +1,7 @@
 package com.example.data.model
 
+import com.example.domain.model.FinancialAssessmentResult
+
 data class FinancialInputData(
     // Среднестатистические данные жителя США (US Federal Reserve / BLS)
     val monthlyIncome: Double = 6_000.0,
@@ -41,14 +43,6 @@ enum class FireStatus {
     INVALID_AGE
 }
 
-data class FinancialScores(
-    val savingsRateScore: Int,
-    val safetyMonthsScore: Int,
-    val debtRatioScore: Int,
-    val cfsScore: Int,
-    val totalScore: Double
-)
-
 data class CalculatedMetrics(
     val cashFlow: Double,
     val savingsRate: Double,
@@ -71,7 +65,7 @@ data class CalculatedMetrics(
     val retirementAge: Double,
     val fireStatus: FireStatus,
     val retirementTargetCapital: Double,
-    val scores: FinancialScores,
+    val scores: FinancialAssessmentResult,
     val capitalGainsTaxPercent: Double,
     val effectiveCapitalGainsTaxRate: Double,
     val capitalGainsGainSharePercent: Double,

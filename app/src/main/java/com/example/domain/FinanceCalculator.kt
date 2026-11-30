@@ -2,7 +2,6 @@ package com.example.domain
 
 import com.example.data.model.CalculatedMetrics
 import com.example.data.model.FinancialInputData
-import com.example.data.model.FinancialScores
 import com.example.data.model.TrajectoryPoint
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -117,11 +116,24 @@ object FinanceCalculator {
         val cfs = FinancialMetricEvaluator.calculateCfs(netWorth, annualExpenses)
         val realReturnPercent = calculateRealReturnPercent(input.nominalReturnPercent, input.inflationPercent)
 
-        val scores = calculateScores(
-            savingsRate = savingsRate,
-            safetyMonths = safetyMonths,
-            debtRatio = debtRatio,
-            cfs = cfs
+        val scores = FinancialAssessmentCalculator.assess(
+            FinancialAssessmentInput(
+                cashFlow = cashFlow,
+                savingsRate = savingsRate,
+                safetyMonths = safetyMonths,
+                debtRatio = debtRatio,
+                netWorth = netWorth,
+                totalAssets = totalAssets,
+                fidelityCapital = fidelityCapital,
+                fidelityTarget = fidelityTarget,
+                isAgeValid = isAgeValid,
+                cfs = cfs,
+                realReturnPercent = realReturnPercent,
+                monthlyIncome = input.monthlyIncome,
+                monthlyExpenses = input.monthlyExpenses,
+                liabilities = input.liabilities,
+                currencyFractionDigits = currencyDigits
+            )
         )
 
         val engine = ProjectionEngine(
@@ -212,41 +224,6 @@ object FinanceCalculator {
 
     fun getCfsStageDescription(cfs: Double, lang: com.example.util.localization.AppLanguage): String {
         return FinancialMetricEvaluator.getCfsStageDescription(cfs, lang)
-    }
-
-    fun calculateScores(
-        savingsRate: Double,
-        safetyMonths: Double,
-        debtRatio: Double,
-        cfs: Double
-    ): FinancialScores {
-        val savingsScore = FinancialMetricEvaluator.getSavingsRateScore(savingsRate)
-        val safetyScore = FinancialMetricEvaluator.getSafetyMonthsScore(safetyMonths)
-        val debtScore = FinancialMetricEvaluator.getDebtRatioScore(debtRatio)
-        val cfsScore = FinancialMetricEvaluator.getCfsScore(cfs)
-
-        val total = calculateTotalScore(savingsScore, safetyScore, debtScore, cfsScore)
-        return FinancialScores(
-            savingsRateScore = savingsScore,
-            safetyMonthsScore = safetyScore,
-            debtRatioScore = debtScore,
-            cfsScore = cfsScore,
-            totalScore = total
-        )
-    }
-
-    internal fun calculateTotalScore(
-        savingsScore: Int,
-        safetyScore: Int,
-        debtScore: Int,
-        cfsScore: Int
-    ): Double {
-        var h = 25 * savingsScore + 15 * safetyScore + 15 * debtScore + 45 * cfsScore
-        if (cfsScore < FinancialMetricEvaluator.TOTAL_SCORE_CFS_CAP_TRIGGER && h > 600) {
-            h = 600
-        }
-        val tenths = (h + 5) / 10
-        return tenths / 10.0
     }
 
     /**

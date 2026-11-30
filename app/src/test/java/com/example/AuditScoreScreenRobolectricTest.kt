@@ -42,7 +42,8 @@ import com.example.domain.FinanceCalculator
 import com.example.domain.model.AuditIndicatorStatus
 import com.example.ui.screens.AuditOpinionIndicatorItem
 import com.example.ui.screens.AuditScoreScreen
-import com.example.ui.theme.ScoreColorEvaluator
+import com.example.domain.FinancialAssessmentSummaryGenerator
+import com.example.domain.model.FinancialAssessmentId
 import com.example.ui.theme.MyApplicationTheme
 import com.example.util.Formatters
 import com.example.util.localization.AppLanguage
@@ -208,13 +209,13 @@ class AuditScoreScreenRobolectricTest {
 
             val rows = listOf(
                 Triple("score_savings_rate", strings.metricSavingsRateTitle,
-                    Formatters.formatPercent(metrics.savingsRate, lang) to metrics.scores.savingsRateScore),
+                    Formatters.formatPercent(metrics.savingsRate, lang) to requireNotNull(metrics.scores.components.scoreOf(FinancialAssessmentId.SAVINGS_RATE))),
                 Triple("score_safety_months", strings.metricSafetyMonthsTitle,
-                    String.format(Locale.ROOT, strings.safetyMonthsValueFormat, Formatters.formatRatio(metrics.safetyMonths, lang)) to metrics.scores.safetyMonthsScore),
+                    String.format(Locale.ROOT, strings.safetyMonthsValueFormat, Formatters.formatRatio(metrics.safetyMonths, lang)) to requireNotNull(metrics.scores.components.scoreOf(FinancialAssessmentId.SAFETY_MONTHS))),
                 Triple("score_debt_ratio", strings.metricDebtRatioTitle,
-                    Formatters.formatRatio(metrics.debtRatio, lang) to metrics.scores.debtRatioScore),
+                    Formatters.formatRatio(metrics.debtRatio, lang) to requireNotNull(metrics.scores.components.scoreOf(FinancialAssessmentId.DEBT_RATIO))),
                 Triple("score_cfs", strings.metricCfsTitle,
-                    Formatters.formatRatio(metrics.financialFreedomRatio, lang) to metrics.scores.cfsScore)
+                    Formatters.formatRatio(metrics.financialFreedomRatio, lang) to requireNotNull(metrics.scores.components.scoreOf(FinancialAssessmentId.CFS)))
             )
             var previousBottom = heading.getUnclippedBoundsInRoot().bottom
             for ((index, rowData) in rows.withIndex()) {
@@ -447,7 +448,6 @@ class AuditScoreScreenRobolectricTest {
     fun `financial score header keeps its share icon and gains no score export`() {
         val input = FinancialInputData.defaultData()
         val metrics = FinanceCalculator.calculate(input, today = LocalDate.of(2025, 1, 1))
-        val scores = metrics.scores
         val startedIntents = mutableListOf<Intent>()
         val recordingContext = object : ContextWrapper(ApplicationProvider.getApplicationContext<Context>()) {
             override fun startActivity(intent: Intent) {
@@ -500,23 +500,8 @@ class AuditScoreScreenRobolectricTest {
         val sendIntent = requireNotNull(chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT))
         assertEquals(Intent.ACTION_SEND, sendIntent.action)
         assertEquals("text/plain", sendIntent.type)
-        val statusDesc = ScoreColorEvaluator.getTotalScoreStatusDescription(scores.totalScore, StringsRu)
-        val expectedReport = String.format(
-            Locale.ROOT,
-            StringsRu.shareScoreReportTemplate,
-            Formatters.formatScore(scores.totalScore, lang = AppLanguage.RU),
-            scores.savingsRateScore,
-            Formatters.formatPercent(metrics.savingsRate, AppLanguage.RU),
-            scores.safetyMonthsScore,
-            Formatters.formatRatio(metrics.safetyMonths, AppLanguage.RU),
-            scores.debtRatioScore,
-            Formatters.formatRatio(metrics.debtRatio, AppLanguage.RU),
-            scores.cfsScore,
-            Formatters.formatRatio(metrics.financialFreedomRatio, AppLanguage.RU),
-            Formatters.formatFireYearsToRetirement(metrics.yearsToRetirement, metrics.fireStatus, AppLanguage.RU),
-            Formatters.formatFireRetirementAge(metrics.retirementAge, metrics.fireStatus, AppLanguage.RU),
-            statusDesc
-        )
+        val statusDesc = FinancialAssessmentSummaryGenerator.generate(metrics.scores, input, metrics, AppLanguage.RU).text
+        val expectedReport = AuditorAnalysisGenerator.generateScoreReport(input, metrics, AppLanguage.RU)
         val actualReport = requireNotNull(sendIntent.getStringExtra(Intent.EXTRA_TEXT))
         assertEquals(expectedReport, actualReport)
         assertEquals(statusDesc, actualReport.lines()[2])

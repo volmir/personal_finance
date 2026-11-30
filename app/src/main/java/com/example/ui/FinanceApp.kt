@@ -56,6 +56,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -154,17 +156,30 @@ fun FinanceApp(viewModel: MainViewModel) {
                     actions = {
                         // Quick Score Pill
                         val totalScore = metrics.scores.totalScore
-                        val totalScoreTextColor = ScoreColorEvaluator.getTotalScoreTextColor(totalScore)
-                        val totalScoreBg = ScoreColorEvaluator.getTotalScoreContainerColor(totalScore)
+                        val totalScoreTextColor = if (totalScore != null) {
+                            ScoreColorEvaluator.getTotalScoreTextColor(totalScore)
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                        val totalScoreBg = if (totalScore != null) {
+                            ScoreColorEvaluator.getTotalScoreContainerColor(totalScore)
+                        } else {
+                            MaterialTheme.colorScheme.surfaceVariant
+                        }
                         Surface(
                             shape = RoundedCornerShape(12.dp),
                             color = totalScoreBg,
                             modifier = Modifier
                                 .padding(end = 12.dp)
                                 .testTag("topbar_score_badge")
+                                .semantics {
+                                    if (totalScore == null) contentDescription = strings.scoreUnavailable
+                                }
                         ) {
                             Text(
-                                text = strings.scoreSlashOutOfTen(Formatters.formatScore(totalScore, lang = appLanguage)),
+                                text = totalScore?.let {
+                                    strings.scoreSlashOutOfTen(Formatters.formatScore(it, lang = appLanguage))
+                                } ?: strings.metricUnavailableValue,
                                 style = MaterialTheme.typography.labelMedium.copy(
                                     fontWeight = FontWeight.Bold,
                                     color = totalScoreTextColor

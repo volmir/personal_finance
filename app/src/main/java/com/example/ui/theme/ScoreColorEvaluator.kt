@@ -2,8 +2,6 @@ package com.example.ui.theme
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
-import com.example.util.localization.AppStrings
-
 import com.example.domain.FinancialMetricEvaluator
 
 /**
@@ -33,14 +31,4 @@ object ScoreColorEvaluator {
      */
     fun getTotalScoreContainerColor(score: Double, alpha: Float = 0.15f): Color =
         getTotalScoreColor(score).copy(alpha = alpha)
-
-    /**
-     * Возвращает описание статуса для итогового суммирующего показателя.
-     */
-    fun getTotalScoreStatusDescription(score: Double, strings: AppStrings): String = when {
-        score >= FinancialMetricEvaluator.TOTAL_SCORE_EXCELLENT_MIN -> strings.scoresStatusExcellent
-        score >= FinancialMetricEvaluator.TOTAL_SCORE_GREEN_MIN -> strings.scoresStatusGood
-        score >= FinancialMetricEvaluator.TOTAL_SCORE_YELLOW_MIN -> strings.scoresStatusModerate
-        else -> strings.scoresStatusAttention
-    }
 }

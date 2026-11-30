@@ -289,13 +289,9 @@ object FinancialMetricEvaluator {
     const val CFS_POSITIVE_THRESHOLD = 5.0
     const val CFS_THRESHOLD_STABILITY = 15.0
     const val CFS_THRESHOLD_INDEPENDENCE = 30.0
-    const val TOTAL_SCORE_CFS_CAP_TRIGGER = 5
-    const val TOTAL_SCORE_CAP_FOR_LOW_CFS = 6.0
 
     /**
-     * Предел нового итогового балла при отрицательном чистом капитале или
-     * долгах без активов. Старый cap по низкому КФС использует отдельную
-     * константу и продолжает действовать до переключения методики.
+     * Предел итогового балла при отрицательном чистом капитале или долгах без активов.
      */
     const val ASSESSMENT_SCORE_CAP = 6.0
 

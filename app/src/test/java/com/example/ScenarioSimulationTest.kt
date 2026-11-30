@@ -112,7 +112,7 @@ class ScenarioSimulationTest {
             "yearsToRetirement" to metrics.yearsToRetirement,
             "retirementAge" to metrics.retirementAge,
             "retirementTargetCapital" to metrics.retirementTargetCapital,
-            "totalScore" to metrics.scores.totalScore,
+            "totalScore" to requireNotNull(metrics.scores.totalScore),
             "capitalGainsTaxPercent" to metrics.capitalGainsTaxPercent,
             "effectiveCapitalGainsTaxRate" to metrics.effectiveCapitalGainsTaxRate,
             "capitalGainsGainSharePercent" to metrics.capitalGainsGainSharePercent

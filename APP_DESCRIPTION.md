@@ -50,9 +50,9 @@ Zero denominators have explicit boundary rules. With no income, savings rate is 
 
 ### 3. Analysis
 
-The overall financial health score ranges from 0 to 10. Component weights are CFS 45%, savings rate 25%, emergency-fund runway 15%, and debt ratio 15%. The screen shows the overall score, component ratings, and an assessment generated from the metrics, with positive, neutral, and negative signals. The summary and full assessment can be shared through Android's system share menu. Component scores appear in one compact card. Model assumptions and the disclaimer expand independently. The score export includes the brief assessment below the total score and uses the localized app name.
+The overall financial health score ranges from 0 to 10. The assessment weights budget at 25%, reserves at 25%, debt at 15%, and capital at 35%. The [methodology](docs/financial-assessment-methodology.md) defines the component weights and how available scores are combined. Real return contributes only to the forecast. An all-zero financial profile has no total score. The screen shows the overall score, component ratings, and an assessment generated from the metrics, with positive, neutral, and negative signals. The summary and full assessment can be shared through Android's system share menu. Component scores appear in one compact card. Model assumptions and the disclaimer expand independently. The score export includes the brief assessment below the total score and uses the localized app name.
 
-CFS stages follow inclusive lower and exclusive upper bounds:
+With positive expenses, CFS stages follow inclusive lower and exclusive upper bounds. The CFS and reserve scores are unavailable when expenses are zero.
 
 | CFS range | Component score | Indicator status |
 | --- | ---: | --- |
@@ -64,7 +64,7 @@ CFS stages follow inclusive lower and exclusive upper bounds:
 | CFS >= 15 and < 30 | 9 | Positive |
 | CFS >= 30 | 10 | Positive |
 
-The total is rounded to one decimal place before its color/status is selected: positive at 7.0 or above, neutral from 3.5 up to but excluding 7.0, and negative below 3.5. It is capped at 6.0 only when the CFS component score is below 5. A neutral CFS can therefore coexist with a green total; component scores of 10, 10, 10, and 6 produce a total of 8.2. Audit entries take their statuses from the shared evaluator and use icons consistent with their positive, neutral, or negative group.
+The total is rounded to one decimal place before its color/status is selected: positive at 7.0 or above, neutral from 3.5 up to but excluding 7.0, and negative below 3.5. A negative net worth or liabilities without assets caps the total at 6.0. A neutral CFS can coexist with a green total. Audit entries take their statuses from the shared evaluator and use icons consistent with their positive, neutral, or negative group.
 
 ### 4. FIRE & "What if?"
 

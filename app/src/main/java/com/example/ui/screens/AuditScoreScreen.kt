@@ -47,8 +47,10 @@ import androidx.compose.ui.unit.dp
 import com.example.data.model.CalculatedMetrics
 import com.example.data.model.FinancialInputData
 import com.example.domain.AuditorAnalysisGenerator
+import com.example.domain.FinancialAssessmentSummaryGenerator
 import com.example.domain.FinancialMetricEvaluator
 import com.example.domain.model.AuditIndicatorStatus
+import com.example.domain.model.FinancialAssessmentId
 import com.example.ui.components.CollapsibleInfoCard
 import com.example.ui.components.ScoreGauge
 import com.example.ui.components.SecondaryActionButton
@@ -75,7 +77,8 @@ fun AuditScoreScreen(
     val lang = LocalAppLanguage.current
     val strings = LocalAppStrings.current
     val scores = metrics.scores
-    val statusDesc = ScoreColorEvaluator.getTotalScoreStatusDescription(scores.totalScore, strings)
+    val totalScore = scores.totalScore
+    val summary = FinancialAssessmentSummaryGenerator.generate(scores, inputData, metrics, lang)
 
     LazyColumn(
         modifier = modifier
@@ -124,21 +127,7 @@ fun AuditScoreScreen(
 
                         IconButton(
                             onClick = {
-                                val reportText = String.format(Locale.ROOT,
-                                    strings.shareScoreReportTemplate,
-                                    Formatters.formatScore(scores.totalScore, lang = lang),
-                                    scores.savingsRateScore,
-                                    Formatters.formatPercent(metrics.savingsRate, lang),
-                                    scores.safetyMonthsScore,
-                                    Formatters.formatRatio(metrics.safetyMonths, lang),
-                                    scores.debtRatioScore,
-                                    Formatters.formatRatio(metrics.debtRatio, lang),
-                                    scores.cfsScore,
-                                    Formatters.formatRatio(metrics.financialFreedomRatio, lang),
-                                    Formatters.formatFireYearsToRetirement(metrics.yearsToRetirement, metrics.fireStatus, lang),
-                                    Formatters.formatFireRetirementAge(metrics.retirementAge, metrics.fireStatus, lang),
-                                    statusDesc
-                                )
+                                val reportText = AuditorAnalysisGenerator.generateScoreReport(inputData, metrics, lang)
                                 val sendIntent = Intent().apply {
                                     action = Intent.ACTION_SEND
                                     putExtra(Intent.EXTRA_TEXT, reportText)
@@ -160,28 +149,35 @@ fun AuditScoreScreen(
 
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    // Radial Gauge
-                    ScoreGauge(
-                        score = scores.totalScore,
-                        maxScore = 10.0,
-                        size = 170.dp,
-                        strokeWidth = 16.dp
-                    )
+                    if (totalScore != null) {
+                        ScoreGauge(
+                            score = totalScore,
+                            maxScore = 10.0,
+                            size = 170.dp,
+                            strokeWidth = 16.dp
+                        )
 
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    val totalScoreTextColor = ScoreColorEvaluator.getTotalScoreTextColor(scores.totalScore)
+                        Spacer(modifier = Modifier.height(12.dp))
+                    }
 
                     Text(
-                        text = strings.scoresTotalResult(Formatters.formatScore(scores.totalScore, lang = lang)),
+                        text = if (totalScore != null) {
+                            strings.scoresTotalResult(Formatters.formatScore(totalScore, lang = lang))
+                        } else {
+                            strings.scoreUnavailable
+                        },
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontWeight = FontWeight.Bold,
-                            color = totalScoreTextColor
+                            color = if (totalScore != null) {
+                                ScoreColorEvaluator.getTotalScoreTextColor(totalScore)
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            }
                         )
                     )
 
                     Text(
-                        text = statusDesc,
+                        text = summary.text,
                         style = MaterialTheme.typography.bodySmall.copy(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         ),
@@ -220,34 +216,30 @@ fun AuditScoreScreen(
                     ) {
                         ScoreItemContent(
                             title = strings.metricSavingsRateTitle,
-                            score = scores.savingsRateScore,
+                            score = scores.components.scoreOf(FinancialAssessmentId.SAVINGS_RATE),
                             currentValue = Formatters.formatPercent(metrics.savingsRate, lang),
                             valuePrefix = strings.scoreValuePrefix,
-                            scoreOutOfTen = strings.scoreOutOfTen(scores.savingsRateScore),
                             tag = "score_savings_rate"
                         )
                         ScoreItemContent(
                             title = strings.metricSafetyMonthsTitle,
-                            score = scores.safetyMonthsScore,
+                            score = scores.components.scoreOf(FinancialAssessmentId.SAFETY_MONTHS),
                             currentValue = String.format(Locale.ROOT, strings.safetyMonthsValueFormat, Formatters.formatRatio(metrics.safetyMonths, lang)),
                             valuePrefix = strings.scoreValuePrefix,
-                            scoreOutOfTen = strings.scoreOutOfTen(scores.safetyMonthsScore),
                             tag = "score_safety_months"
                         )
                         ScoreItemContent(
                             title = strings.metricDebtRatioTitle,
-                            score = scores.debtRatioScore,
+                            score = scores.components.scoreOf(FinancialAssessmentId.DEBT_RATIO),
                             currentValue = Formatters.formatRatio(metrics.debtRatio, lang),
                             valuePrefix = strings.scoreValuePrefix,
-                            scoreOutOfTen = strings.scoreOutOfTen(scores.debtRatioScore),
                             tag = "score_debt_ratio"
                         )
                         ScoreItemContent(
                             title = strings.metricCfsTitle,
-                            score = scores.cfsScore,
+                            score = scores.components.scoreOf(FinancialAssessmentId.CFS),
                             currentValue = Formatters.formatRatio(metrics.financialFreedomRatio, lang),
                             valuePrefix = strings.scoreValuePrefix,
-                            scoreOutOfTen = strings.scoreOutOfTen(scores.cfsScore),
                             tag = "score_cfs"
                         )
                     }
@@ -517,20 +509,29 @@ fun AuditScoreScreen(
 @Composable
 private fun ScoreItemContent(
     title: String,
-    score: Int,
+    score: Int?,
     currentValue: String,
     valuePrefix: String,
-    scoreOutOfTen: String,
     tag: String
 ) {
+    val strings = LocalAppStrings.current
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .testTag(tag)
     ) {
-        val scoreStatus = FinancialMetricEvaluator.getComponentScoreStatus(score)
-        val scoreColor = StatusColors.getColor(scoreStatus)
-        val scoreTextColor = StatusColors.getTextColor(scoreStatus)
+        val scoreStatus = score?.let(FinancialMetricEvaluator::getComponentScoreStatus)
+        val scoreColor = if (scoreStatus != null) {
+            StatusColors.getColor(scoreStatus).copy(alpha = 0.15f)
+        } else {
+            MaterialTheme.colorScheme.surface
+        }
+        val scoreTextColor = if (scoreStatus != null) {
+            StatusColors.getTextColor(scoreStatus)
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        }
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -557,10 +558,10 @@ private fun ScoreItemContent(
 
             Surface(
                 shape = CircleShape,
-                color = scoreColor.copy(alpha = 0.15f)
+                color = scoreColor
             ) {
                 Text(
-                    text = scoreOutOfTen,
+                    text = score?.let(strings.scoreOutOfTen) ?: strings.scoreUnavailable,
                     style = MaterialTheme.typography.labelMedium.copy(
                         fontWeight = FontWeight.Bold,
                         color = scoreTextColor
@@ -570,18 +571,20 @@ private fun ScoreItemContent(
             }
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        if (score != null) {
+            Spacer(modifier = Modifier.height(8.dp))
 
-        LinearProgressIndicator(
-            progress = { (score / 10f).coerceIn(0f, 1f) },
-            color = scoreTextColor,
-            trackColor = MaterialTheme.colorScheme.surface,
-            strokeCap = StrokeCap.Round,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(6.dp)
-                .testTag("${tag}_progress")
-        )
+            LinearProgressIndicator(
+                progress = { (score / 10f).coerceIn(0f, 1f) },
+                color = scoreTextColor,
+                trackColor = MaterialTheme.colorScheme.surface,
+                strokeCap = StrokeCap.Round,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .testTag("${tag}_progress")
+            )
+        }
     }
 }
 

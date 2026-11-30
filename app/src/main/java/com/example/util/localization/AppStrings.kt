@@ -207,15 +207,12 @@ interface AppStrings {
     val metricUnavailableValue: String
 
     // Scores Screen
+    val scoreUnavailable: String
     val scoresHeaderTitle: String
     val scoresHeaderSubtitle: String
     val scoresShareReportChooser: String
     val scoresGaugeOutOf: (max: Int) -> String
     val scoresTotalResult: (score: String) -> String
-    val scoresStatusExcellent: String
-    val scoresStatusGood: String
-    val scoresStatusModerate: String
-    val scoresStatusAttention: String
     val scoresBreakdownTitle: String
     val scoreValuePrefix: String
     val scoreOutOfTen: (score: Int) -> String
@@ -460,7 +457,6 @@ interface AppStrings {
 
     // Auditor Opinion Share Text
     val auditShareHeaderTitle: String
-    val auditShareScoreLine: String
     val auditShareTotalCountLine: String
     val auditSharePositiveHeader: String
     val auditSharePositiveEmpty: String

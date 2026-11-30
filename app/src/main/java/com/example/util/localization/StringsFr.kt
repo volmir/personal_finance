@@ -389,15 +389,12 @@ val StringsFr: AppStrings = object : AppStrings {
     override val metricRealReturnSubFormat: (nom: String, infl: String) -> String = { nom, infl -> "Nominal : $nom | Inflation : $infl" }
     override val metricUnavailableValue: String = "—"
 
+    override val scoreUnavailable: String = "Score indisponible"
     override val scoresHeaderTitle: String = "Synthèse des scores"
     override val scoresHeaderSubtitle: String = "Score global d'audit & détail"
     override val scoresShareReportChooser: String = "Partager le rapport"
     override val scoresGaugeOutOf: (max: Int) -> String = { max -> "sur $max" }
     override val scoresTotalResult: (score: String) -> String = { score -> "Résultat global : $score sur 10" }
-    override val scoresStatusExcellent: String = "Résilience financière remarquable et excellentes dispositions pour l'investissement à long terme."
-    override val scoresStatusGood: String = "Bonne santé financière avec un beau potentiel d'accroissement du taux d'épargne."
-    override val scoresStatusModerate: String = "Stabilité modérée. Il est conseillé de renforcer le fonds d'urgence."
-    override val scoresStatusAttention: String = "Optimisation des dépenses et désendettement vivement recommandés."
     override val scoresBreakdownTitle: String = "Détail des scores"
     override val scoreValuePrefix: String = "Valeur : "
     override val scoreOutOfTen: (score: Int) -> String = { score -> "$score sur 10" }
@@ -588,7 +585,7 @@ val StringsFr: AppStrings = object : AppStrings {
 
     // Score & Safety Months formats
     override val safetyMonthsValueFormat: String = "%1${'$'}s mois"
-    override val shareScoreReportTemplate: String = "📊 Rapport Financier & Audit du Capital :\n• Score global : %1${'$'}s sur 10\n%12${'$'}s\n• Taux d'épargne : %2${'$'}s/10 (%3${'$'}s)\n• Coussin de sécurité : %4${'$'}s/10 (%5${'$'}s mois)\n• Ratio d'endettement : %6${'$'}s/10 (%7${'$'}s)\n• Liberté financière (CFS) : %8${'$'}s/10 (%9${'$'}s)\n• Délai jusqu'à la retraite (FIRE) : %10${'$'}s ans (à %11${'$'}s)\n"
+    override val shareScoreReportTemplate: String = "📊 Rapport Financier & Audit du Capital :\n• Score global : %1${'$'}s\n%12${'$'}s\n• Taux d'épargne : %2${'$'}s (%3${'$'}s)\n• Coussin de sécurité : %4${'$'}s (%5${'$'}s mois)\n• Ratio d'endettement : %6${'$'}s (%7${'$'}s)\n• Liberté financière (CFS) : %8${'$'}s (%9${'$'}s)\n• Délai jusqu'à la retraite (FIRE) : %10${'$'}s ans (à %11${'$'}s)\n"
 
     // CFS Stage descriptions
     override val cfsStageDebt: (String) -> String = { debt -> "CFS < $debt — Vous êtes en dette nette" }
@@ -601,7 +598,6 @@ val StringsFr: AppStrings = object : AppStrings {
 
     // Auditor Opinion Share Text
     override val auditShareHeaderTitle: String = "📋 AVIS DE L'AUDITEUR SUR L'ENSEMBLE DES INDICATEURS"
-    override val auditShareScoreLine: String = "⭐️ Score global : %1${'$'}s sur 10 points"
     override val auditShareTotalCountLine: String = "Total des indicateurs analysés : %1${'$'}d"
     override val auditSharePositiveHeader: String = "🟢 INDICATEURS POSITIFS (%1${'$'}d) :"
     override val auditSharePositiveEmpty: String = "• Aucun indicateur positif identifié"
@@ -691,11 +687,11 @@ val StringsFr: AppStrings = object : AppStrings {
     override val exportEffectiveTaxLine: String = "• Taux effectif de taxation au retrait : %1${'$'}s"
 
     override val exportSection3Title: String = "3. Synthèse des scores :"
-    override val exportScoreTotalLine: String = "• Score global : %1${'$'}s sur 10"
-    override val exportScoreSavingsRateLine: String = "• Taux d'épargne : %1${'$'}d / 10"
-    override val exportScoreSafetyMonthsLine: String = "• Coussin de sécurité : %1${'$'}d / 10"
-    override val exportScoreDebtRatioLine: String = "• Poids de la dette : %1${'$'}d / 10"
-    override val exportScoreCfsLine: String = "• Liberté financière : %1${'$'}d / 10"
+    override val exportScoreTotalLine: String = "• Score global : %1${'$'}s"
+    override val exportScoreSavingsRateLine: String = "• Taux d'épargne : %1${'$'}s"
+    override val exportScoreSafetyMonthsLine: String = "• Coussin de sécurité : %1${'$'}s"
+    override val exportScoreDebtRatioLine: String = "• Poids de la dette : %1${'$'}s"
+    override val exportScoreCfsLine: String = "• Liberté financière : %1${'$'}s"
 
     override val exportSection4Title: String = "4. Indépendance Financière, FIRE :"
     override val exportCfsLine: String = "• CFS : %1${'$'}s (%2${'$'}s)"
