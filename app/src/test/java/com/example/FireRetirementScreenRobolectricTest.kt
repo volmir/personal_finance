@@ -69,6 +69,51 @@ class FireRetirementScreenRobolectricTest {
     val composeRule = createComposeRule()
 
     @Test
+    @Config(qualifiers = "ru-w360dp-h800dp-xxhdpi")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `numeric base hero aligns label and years to content edges`() {
+        val input = FinancialInputData.usAverageData()
+        val calculated = FinanceCalculator.calculate(input, today = LocalDate.of(2026, 11, 6))
+        val metrics = calculated.copy(
+            fireStatus = FireStatus.REACHABLE,
+            yearsToRetirement = 24.0,
+            retirementAge = calculated.currentAge + 24.0
+        )
+        val strings = getAppStrings(AppLanguage.RU)
+        composeRule.setContent {
+            CompositionLocalProvider(
+                LocalAppLanguage provides AppLanguage.RU,
+                LocalAppStrings provides strings
+            ) {
+                MyApplicationTheme(darkTheme = false, dynamicColor = false) {
+                    FireRetirementScreen(input, metrics, metrics, FireSimulationState(), emptyList(),
+                        onUpdateSimulation = { _, _, _ -> }, onToggleScenario = {}, onResetSimulation = {},
+                        modifier = Modifier.testTag("fire_test_list"))
+                }
+            }
+        }
+
+        composeRule.onNodeWithTag("fire_test_list").performScrollToNode(hasTestTag("fire_hero_card"))
+        val content = composeRule.onNodeWithTag("fire_hero_content").fetchSemanticsNode().boundsInRoot
+        val labelSemantics = composeRule.onNodeWithTag("fire_hero_time_label").assertIsDisplayed()
+            .assertTextEquals(strings.fireTimeToRetire)
+        val labelNode = labelSemantics.fetchSemanticsNode()
+        val valueNode = composeRule.onNodeWithTag("fire_hero_years_value").assertIsDisplayed().fetchSemanticsNode()
+        val label = labelNode.boundsInRoot
+        val value = valueNode.boundsInRoot
+
+        composeRule.onNode(
+            hasText(Formatters.formatYears(24.0, AppLanguage.RU)) and hasAnyAncestor(hasTestTag("fire_hero_years_value")),
+            useUnmergedTree = true
+        )
+            .assertIsDisplayed()
+        assertEquals("label left edge", content.left, label.left, 1f)
+        assertEquals("value right edge", content.right, value.right, 1f)
+        assertTrue("label is left of years", label.right <= value.left)
+        assertEquals("label and years are vertically centered", label.center.y, value.center.y, 1f)
+    }
+
+    @Test
     @Config(qualifiers = "w360dp-h800dp-xxhdpi")
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun russianHeroTitleFitsAt360dp() = assertRussianHeroTitleFits(360)

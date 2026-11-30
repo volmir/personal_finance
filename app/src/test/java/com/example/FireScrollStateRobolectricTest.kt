@@ -3,6 +3,7 @@ package com.example
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
@@ -11,8 +12,10 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.unit.dp
 import com.example.data.model.FinancialInputData
 import com.example.domain.FinanceCalculator
 import com.example.ui.FireSimulationState
@@ -41,20 +44,22 @@ class FireScrollStateRobolectricTest {
     fun `FIRE and Simulation have independent saveable list positions`() {
         val selectedSubtab = mutableStateOf(FireSubtab.BASE)
         val input = FinancialInputData.usAverageData()
-        val metrics = FinanceCalculator.calculate(input, today = LocalDate.of(2026, 11, 6))
+        val today = LocalDate.of(2026, 11, 6)
+        val metrics = FinanceCalculator.calculate(input, today = today)
+        val trajectory = FinanceCalculator.generateTrajectory(metrics, input, today = today)
         val restoration = StateRestorationTester(composeRule)
         restoration.setContent {
-            MyApplicationTheme {
+            MyApplicationTheme(darkTheme = false, dynamicColor = false) {
                 CompositionLocalProvider(
-                    LocalAppLanguage provides AppLanguage.EN,
-                    LocalAppStrings provides getAppStrings(AppLanguage.EN)
+                    LocalAppLanguage provides AppLanguage.RU,
+                    LocalAppStrings provides getAppStrings(AppLanguage.RU)
                 ) {
                     FireRetirementScreen(
                         inputData = input,
                         metrics = metrics,
                         simulatedMetrics = metrics,
                         simulationState = FireSimulationState(),
-                        trajectory = emptyList(),
+                        trajectory = trajectory,
                         selectedSubtab = selectedSubtab.value,
                         onSelectSubtab = { selectedSubtab.value = it },
                         onUpdateSimulation = { _, _, _ -> },
@@ -65,8 +70,8 @@ class FireScrollStateRobolectricTest {
             }
         }
 
-        // At the standard 800dp height the parameters already fit without scrolling.
-        scrollTo("fire_trajectory_card")
+        val scrollDistance = with(composeRule.density) { 64.dp.toPx() }
+        list().performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, scrollDistance) }
         composeRule.onNodeWithTag("fire_parameters_card").assertIsDisplayed()
         val basePosition = position()
         assertTrue(basePosition > 0f)

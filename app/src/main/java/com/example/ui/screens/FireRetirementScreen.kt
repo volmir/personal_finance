@@ -249,7 +249,7 @@ fun FireRetirementScreen(
                     .fillMaxWidth()
                     .testTag("fire_hero_card")
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
+                Column(modifier = Modifier.padding(16.dp).testTag("fire_hero_content")) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -303,16 +303,15 @@ fun FireRetirementScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = strings.fireTimeToRetire,
-                                style = MaterialTheme.typography.bodyMedium.copy(
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            )
-
-                            when (heroDisplay) {
-                                is FireHeroDisplay.Message -> {
+                        when (heroDisplay) {
+                            is FireHeroDisplay.Message -> {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = strings.fireTimeToRetire,
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    )
                                     val statusColor = if (heroDisplay.isPositive) {
                                         StatusColors.getReadableTextColor(SuccessGreen)
                                     } else {
@@ -329,8 +328,24 @@ fun FireRetirementScreen(
                                             .testTag(heroDisplay.testTag)
                                     )
                                 }
-                                is FireHeroDisplay.Numeric -> {
-                                    Row(verticalAlignment = Alignment.Bottom) {
+                            }
+                            is FireHeroDisplay.Numeric -> {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = strings.fireTimeToRetire,
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        ),
+                                        modifier = Modifier.weight(1f).testTag("fire_hero_time_label")
+                                    )
+                                    Row(
+                                        verticalAlignment = Alignment.Bottom,
+                                        modifier = Modifier.testTag("fire_hero_years_value")
+                                    ) {
                                         Text(
                                             text = heroDisplay.formattedYears,
                                             style = MaterialTheme.typography.displayMedium.copy(
