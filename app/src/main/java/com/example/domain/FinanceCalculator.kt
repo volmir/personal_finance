@@ -151,12 +151,8 @@ object FinanceCalculator {
         val yearsToRetire = retirementResult.years
 
         val retirementAge = if (isAgeValid) currentAge + yearsToRetire else 0.0
-        val remainingYearsInRetirement = if (isAgeValid) (input.lifeExpectancy - retirementAge).coerceAtLeast(0.0) else 0.0
-        // Базовый капитал до налогообложения
-        val baseReq = engine.computeBaseRequirement(yearsToRetire, remainingYearsInRetirement)
-        val taxInfo = engine.taxInfo(yearsToRetire, remainingYearsInRetirement, baseReq)
-
-        val targetRetirementCapital = if (isAgeValid && remainingYearsInRetirement > 0) {
+        val taxInfo = engine.taxInfo(yearsToRetire)
+        val targetRetirementCapital = if (isAgeValid) {
             engine.requiredCapitalAt(yearsToRetire, fixedTaxFactor = taxInfo.factor)
         } else 0.0
 

@@ -87,54 +87,30 @@ class ProjectionEngine(val params: ProjectionParams) {
     val deferredReduction: Double = params.deferredAnnualExpenseReduction.coerceAtMost(ongoingAnnualExpenses)
     val deferredStartYears: Double = params.deferredStartYears
 
-    private val liquidatableAssets: Double = params.financialAssets + params.liquidAssets
-    /** Если активов нет, считаем, что накопления будут вложены. */
-    val finRatio: Double = if (liquidatableAssets > 0.0) {
-        (params.financialAssets / liquidatableAssets).coerceIn(0.0, 1.0)
-    } else 1.0
+    internal fun taxInfo(t: Double): TaxInfo = taxInfo(t, retirementPresentValue(t))
 
-    internal fun taxInfo(t: Double, yearsInRetirement: Double, baseReq: Double): TaxInfo {
-        if (!params.isAgeValid || params.financialAssets == 0.0) {
+    private fun taxInfo(t: Double, presentValue: Double): TaxInfo {
+        if (!params.isAgeValid || t >= maxYears || r <= 0.0001) {
             return TaxInfo(gainShare = 0.0, effectiveRate = 0.0, factor = 1.0)
         }
-        val gainShare = if (yearsInRetirement <= 0.0 || finRatio == 0.0) {
-            0.0
-        } else {
-            val totalRetirementSpend = ongoingAnnualExpenses * yearsInRetirement
-            val contributedPrincipal = params.financialAssets + maxOf(0.0, ongoingAnnualCashFlow) * t
-            val totalGain = maxOf(
-                (totalRetirementSpend - contributedPrincipal).coerceAtLeast(0.0),
-                (totalRetirementSpend - baseReq).coerceAtLeast(0.0)
-            )
-            if (totalRetirementSpend > 0.0) {
-                (totalGain / totalRetirementSpend).coerceIn(0.0, 0.95)
-            } else 0.0
-        }
 
-        val effectiveRate = if (
-            params.capitalGainsTaxPercent > 0.0 &&
-            yearsInRetirement > 0.0
-        ) {
-            ((FinancialInputLimits.clampTaxPercent(params.capitalGainsTaxPercent) / 100.0) * gainShare * finRatio)
-                .coerceIn(0.0, FinancialInputLimits.MAX_EFFECTIVE_TAX_RATE)
+        val yearsAfterReduction = (maxYears - maxOf(t, deferredStartYears)).coerceAtLeast(0.0)
+        val totalRetirementSpend = ongoingAnnualExpenses * (maxYears - t) -
+            deferredReduction * yearsAfterReduction +
+            params.temporaryExpenses.sumOf { it.annualAmount * remainingTemporaryYears(it, t) }
+        val gainShare = if (totalRetirementSpend > 0.0) {
+            (1.0 - presentValue / totalRetirementSpend).coerceIn(0.0, 0.95)
         } else 0.0
-        val factor = if (effectiveRate > 0.0 && effectiveRate < 0.99) {
-            1.0 / (1.0 - effectiveRate)
-        } else 1.0
-        return TaxInfo(gainShare, effectiveRate, factor)
+        val effectiveRate = (FinancialInputLimits.clampTaxPercent(params.capitalGainsTaxPercent) / 100.0 * gainShare)
+            .coerceIn(0.0, FinancialInputLimits.MAX_EFFECTIVE_TAX_RATE)
+        return TaxInfo(gainShare, effectiveRate, 1.0 / (1.0 - effectiveRate))
     }
 
-    fun getTaxFactorAt(t: Double, yearsInRetirement: Double, baseReq: Double): Double {
-        return taxInfo(t, yearsInRetirement, baseReq).factor
-    }
+    fun getTaxFactorAt(t: Double): Double = taxInfo(t).factor
 
-    fun getEffectiveTaxRateAt(t: Double, yearsInRetirement: Double, baseReq: Double): Double {
-        return taxInfo(t, yearsInRetirement, baseReq).effectiveRate * 100.0
-    }
+    fun getEffectiveTaxRateAt(t: Double): Double = taxInfo(t).effectiveRate * 100.0
 
-    fun getGainShareAt(t: Double, yearsInRetirement: Double, baseReq: Double): Double {
-        return taxInfo(t, yearsInRetirement, baseReq).gainShare * 100.0
-    }
+    fun getGainShareAt(t: Double): Double = taxInfo(t).gainShare * 100.0
 
     fun computeBaseRequirement(t: Double, yearsInRetirement: Double): Double {
         if (yearsInRetirement <= 0.0) return 0.0
@@ -156,25 +132,23 @@ class ProjectionEngine(val params: ProjectionParams) {
         }
     }
 
-    fun requiredCapitalAt(t: Double, fixedTaxFactor: Double? = null): Double {
-        val yearsInRetirement = (maxYears - t).coerceAtLeast(0.0)
-        if (yearsInRetirement <= 0.0) return 0.0
+    private fun remainingTemporaryYears(expense: TemporaryExpense, t: Double): Double =
+        (minOf(expense.durationYears, maxYears) - t).coerceAtLeast(0.0)
 
-        val baseReq = computeBaseRequirement(t, yearsInRetirement)
-
-        var tempReq = 0.0
-        for (temp in params.temporaryExpenses) {
-            if (t < temp.durationYears) {
-                val remainingYears = minOf(temp.durationYears - t, yearsInRetirement)
-                if (remainingYears > 0.0) {
-                    tempReq += FinanceCalculator.annuityPv(temp.annualAmount, r, remainingYears)
-                }
-            }
+    private fun retirementPresentValue(t: Double): Double {
+        if (t >= maxYears) return 0.0
+        val baseRequirement = computeBaseRequirement(t, maxYears - t)
+        val temporaryRequirement = params.temporaryExpenses.sumOf {
+            FinanceCalculator.annuityPv(it.annualAmount, r, remainingTemporaryYears(it, t))
         }
+        return baseRequirement + temporaryRequirement
+    }
 
-        val taxFactor = fixedTaxFactor ?: getTaxFactorAt(t, yearsInRetirement, baseReq)
-
-        return ((baseReq + tempReq) * taxFactor).coerceAtLeast(0.0)
+    fun requiredCapitalAt(t: Double, fixedTaxFactor: Double? = null): Double {
+        if (t >= maxYears) return 0.0
+        val presentValue = retirementPresentValue(t)
+        val taxFactor = fixedTaxFactor ?: taxInfo(t, presentValue).factor
+        return (presentValue * taxFactor).coerceAtLeast(0.0)
     }
 
     fun accumulatedCapitalAt(t: Double): Double {
@@ -270,8 +244,6 @@ class ProjectionEngine(val params: ProjectionParams) {
 
         val yearsToRetire = precomputedYearsToRetire ?: findYearsToRetirement().years
         val capAtRetirement = accumulatedCapitalAt(yearsToRetire)
-        val remYearsAtRetire = (maxYears - yearsToRetire).coerceAtLeast(0.0)
-        val baseReqAtRetire = computeBaseRequirement(yearsToRetire, remYearsAtRetire)
         val taxFactorAtRetirement = if (effectiveTaxRate != null) {
             val clamped = effectiveTaxRate.coerceIn(0.0, FinancialInputLimits.MAX_EFFECTIVE_TAX_RATE)
             if (clamped > 0.0 && clamped < 0.99) {
@@ -280,7 +252,7 @@ class ProjectionEngine(val params: ProjectionParams) {
                 1.0
             }
         } else {
-            getTaxFactorAt(yearsToRetire, remYearsAtRetire, baseReqAtRetire)
+            getTaxFactorAt(yearsToRetire)
         }
 
         val list = mutableListOf<TrajectoryPoint>()

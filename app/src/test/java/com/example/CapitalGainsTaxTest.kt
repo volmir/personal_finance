@@ -7,12 +7,44 @@ import com.example.domain.ProjectionEngine
 import com.example.domain.ProjectionParams
 import com.example.domain.TemporaryExpense
 import com.example.util.localization.AppLanguage
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CapitalGainsTaxTest {
+    private val today = LocalDate.of(2026, 1, 1)
+
+    @Test
+    fun testRetirementTargetAndTaxDoNotDependOnCurrentAssetMix() {
+        val input = FinancialInputData(
+            monthlyIncome = 8_000.0,
+            monthlyExpenses = 4_800.0,
+            liquidAssets = 0.0,
+            financialAssets = 0.0,
+            birthDate = "1990-01-01",
+            lifeExpectancy = 80,
+            nominalReturnPercent = 7.5,
+            inflationPercent = 2.5,
+            capitalGainsTaxPercent = 20.0
+        )
+        val t = 23.75
+        val reference = ProjectionEngine(ProjectionParams.from(input.copy(financialAssets = 1.0), today = today))
+        assertEquals(44.0, reference.maxYears, 0.0)
+        assertEquals(789_693.0, reference.requiredCapitalAt(t), 2.0)
+        val referenceTax = reference.getEffectiveTaxRateAt(t)
+        assertTrue(referenceTax > 0.0)
+
+        for ((liquid, financial) in listOf(0.0 to 0.0, 50_000.0 to 0.0, 20_000.0 to 80_000.0)) {
+            val profile = input.copy(liquidAssets = liquid, financialAssets = financial)
+            val engine = ProjectionEngine(ProjectionParams.from(profile, today = today))
+            assertEquals(reference.requiredCapitalAt(t), engine.requiredCapitalAt(t), 0.0)
+            assertEquals(referenceTax, engine.getEffectiveTaxRateAt(t), 0.0)
+        }
+
+        assertTrue(FinanceCalculator.calculate(input, today = today).effectiveCapitalGainsTaxRate > 0.0)
+    }
 
     @Test
     fun testCapitalGainsTaxCalculationsAndImpact() {
@@ -31,44 +63,43 @@ class CapitalGainsTaxTest {
         )
 
         // 1. Dynamic individual calculation: gain share and effective tax rate are computed from individual user data
-        val metrics20 = FinanceCalculator.calculate(baseInput)
+        val metrics20 = FinanceCalculator.calculate(baseInput, today = today)
         assertEquals(20.0, metrics20.capitalGainsTaxPercent, 0.01)
         assertTrue(metrics20.capitalGainsGainSharePercent > 0.0)
         assertTrue(metrics20.effectiveCapitalGainsTaxRate > 0.0)
 
         // Без временных расходов calculate() и движок используют один и тот же расчет налога.
-        val engine = ProjectionEngine(ProjectionParams.from(baseInput))
-        val yearsInRetirement = (baseInput.lifeExpectancy - engine.params.currentAge - metrics20.yearsToRetirement)
-            .coerceAtLeast(0.0)
-        val baseReq = engine.computeBaseRequirement(metrics20.yearsToRetirement, yearsInRetirement)
+        val engine = ProjectionEngine(ProjectionParams.from(baseInput, today = today))
         assertEquals(
-            engine.getEffectiveTaxRateAt(metrics20.yearsToRetirement, yearsInRetirement, baseReq),
+            engine.getEffectiveTaxRateAt(metrics20.yearsToRetirement),
             metrics20.effectiveCapitalGainsTaxRate,
             0.000001
         )
         assertEquals(
-            engine.getGainShareAt(metrics20.yearsToRetirement, yearsInRetirement, baseReq),
+            engine.getGainShareAt(metrics20.yearsToRetirement),
             metrics20.capitalGainsGainSharePercent,
             0.000001
         )
 
         // 2. Custom rate: 23% scales effective tax proportionally
         val input23 = baseInput.copy(capitalGainsTaxPercent = 23.0)
-        val metrics23 = FinanceCalculator.calculate(input23)
+        val metrics23 = FinanceCalculator.calculate(input23, today = today)
         assertEquals(23.0, metrics23.capitalGainsTaxPercent, 0.01)
         assertTrue(metrics23.effectiveCapitalGainsTaxRate > metrics20.effectiveCapitalGainsTaxRate)
 
         // 3. Higher capital gains tax increases required FIRE capital and years to retirement
         val input0 = baseInput.copy(capitalGainsTaxPercent = 0.0)
-        val metrics0 = FinanceCalculator.calculate(input0)
+        val metrics0 = FinanceCalculator.calculate(input0, today = today)
         assertEquals(0.0, metrics0.effectiveCapitalGainsTaxRate, 0.01)
         assertTrue(metrics23.retirementTargetCapital > metrics0.retirementTargetCapital)
         assertTrue(metrics23.yearsToRetirement >= metrics0.yearsToRetirement)
 
-        // 4. If user has no financial assets (stocks/bonds), effective tax rate is 0
+        // 4. Moving the same amount from financial to liquid assets leaves the projection unchanged.
         val inputNoFin = baseInput.copy(financialAssets = 0.0, liquidAssets = 1_100_000.0)
-        val metricsNoFin = FinanceCalculator.calculate(inputNoFin)
-        assertEquals(0.0, metricsNoFin.effectiveCapitalGainsTaxRate, 0.01)
+        val metricsNoFin = FinanceCalculator.calculate(inputNoFin, today = today)
+        assertEquals(metrics20.effectiveCapitalGainsTaxRate, metricsNoFin.effectiveCapitalGainsTaxRate, 0.0)
+        assertEquals(metrics20.retirementTargetCapital, metricsNoFin.retirementTargetCapital, 0.0)
+        assertEquals(metrics20.yearsToRetirement, metricsNoFin.yearsToRetirement, 0.0)
 
         // 5. Export summary includes capital gains tax in Block 1 and full effective rate in Block 2 (both RU and EN)
         val exportRu = AuditorAnalysisGenerator.generateExportSummary(baseInput, metrics20, AppLanguage.RU)
@@ -99,18 +130,15 @@ class CapitalGainsTaxTest {
             inflationPercent = 5.0,
             capitalGainsTaxPercent = 20.0
         )
-        val temporaryExpenses = listOf(TemporaryExpense(annualAmount = 120_000.0, durationYears = 10.0))
-        val metrics = FinanceCalculator.calculate(input, temporaryExpenses = temporaryExpenses)
-        val engine = ProjectionEngine(ProjectionParams.from(input, temporaryExpenses = temporaryExpenses))
-        val yearsInRetirement = (input.lifeExpectancy - engine.params.currentAge - metrics.yearsToRetirement)
-            .coerceAtLeast(0.0)
-        val baseReq = engine.computeBaseRequirement(metrics.yearsToRetirement, yearsInRetirement)
+        val temporaryExpenses = listOf(TemporaryExpense(annualAmount = 120_000.0, durationYears = 15.0))
+        val metrics = FinanceCalculator.calculate(input, temporaryExpenses = temporaryExpenses, today = today)
+        val engine = ProjectionEngine(ProjectionParams.from(input, temporaryExpenses = temporaryExpenses, today = today))
+        val t = metrics.yearsToRetirement
 
+        assertTrue(t < temporaryExpenses.single().durationYears)
         assertTrue(metrics.effectiveCapitalGainsTaxRate > 0.0)
-        assertEquals(
-            engine.getEffectiveTaxRateAt(metrics.yearsToRetirement, yearsInRetirement, baseReq),
-            metrics.effectiveCapitalGainsTaxRate,
-            0.000001
-        )
+        assertEquals(engine.getEffectiveTaxRateAt(t), metrics.effectiveCapitalGainsTaxRate, 0.000001)
+        assertEquals(engine.getGainShareAt(t), metrics.capitalGainsGainSharePercent, 0.000001)
+        assertEquals(engine.requiredCapitalAt(t), metrics.retirementTargetCapital, 0.000001)
     }
 }

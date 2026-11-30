@@ -136,7 +136,7 @@ class FinanceCalculatorTest {
     @Test
     fun testUSAverageDefaultsAndBaselineMetrics() {
         val input = FinancialInputData.usAverageData()
-        val metrics = FinanceCalculator.calculate(input)
+        val metrics = FinanceCalculator.calculate(input, today = LocalDate.of(2026, 11, 30))
 
         assertEquals(6_000.0, input.monthlyIncome, 0.01)
         assertEquals(4_800.0, input.monthlyExpenses, 0.01)
@@ -152,6 +152,9 @@ class FinanceCalculatorTest {
         assertEquals(2.5, input.inflationPercent, 0.01)
         assertEquals("$", input.currencySymbol)
         assertTrue(metrics.realReturnPercent > 0.0)
+        // V/W снижает эффективную ставку: срок 24,00 → 23,75 года (−0,25), цель 803 009,58 → 789 693,02 $.
+        assertEquals(23.75, metrics.yearsToRetirement, 0.001)
+        assertEquals(789_693.0, metrics.retirementTargetCapital, 2.0)
     }
 
     @Test
@@ -594,8 +597,6 @@ class FinanceCalculatorTest {
 
     @Test
     fun testZeroFinancialAssetsCalculation() {
-        // Нулевые финансовые активы: налог на прирост капитала должен быть 0%,
-        // расчет не падает из-за деления на 0 при вычислении доли фин. активов
         val input = FinancialInputData(
             monthlyIncome = 100_000.0,
             monthlyExpenses = 50_000.0,
@@ -609,10 +610,11 @@ class FinanceCalculatorTest {
             inflationPercent = 5.0,
             capitalGainsTaxPercent = 20.0
         )
-        val metrics = FinanceCalculator.calculate(input)
+        val metrics = FinanceCalculator.calculate(input, today = LocalDate.of(2026, 11, 30))
 
-        assertEquals(0.0, metrics.effectiveCapitalGainsTaxRate, 0.001)
-        assertEquals(0.0, metrics.capitalGainsGainSharePercent, 0.001)
+        // V/W учитывает будущую доходность: ставка 0 → 9,759%, доля прироста 0 → 48,796%.
+        assertEquals(9.759, metrics.effectiveCapitalGainsTaxRate, 0.001)
+        assertEquals(48.796, metrics.capitalGainsGainSharePercent, 0.001)
         assertFalse(metrics.yearsToRetirement.isNaN())
         assertFalse(metrics.yearsToRetirement.isInfinite())
         assertTrue(metrics.yearsToRetirement > 0.0)

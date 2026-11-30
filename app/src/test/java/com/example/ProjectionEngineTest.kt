@@ -27,8 +27,9 @@ class ProjectionEngineTest {
             capitalGainsTaxPercent = 100.0
         ))
         assertEquals(FinancialInputLimits.MIN_REAL_RETURN_RATE, engine.r, 0.0)
-        assertEquals(FinancialInputLimits.MAX_EFFECTIVE_TAX_RATE * 100.0,
-            engine.getEffectiveTaxRateAt(0.0, 30.0, 0.0), 0.0)
+        val highReturn = ProjectionEngine(engine.params.copy(realReturnRate = 1.0))
+        assertEquals(95.0, highReturn.getGainShareAt(0.0), 0.0)
+        assertEquals(FinancialInputLimits.MAX_EFFECTIVE_TAX_RATE * 100.0, highReturn.getEffectiveTaxRateAt(0.0), 0.0)
         val trajectory = engine.buildTrajectory(precomputedYearsToRetire = 0.0, effectiveTaxRate = 0.9)
         val expectedFactor = 1.0 / (1.0 - FinancialInputLimits.MAX_EFFECTIVE_TAX_RATE)
         assertEquals(engine.requiredCapitalAt(0.0, fixedTaxFactor = expectedFactor), trajectory.first().requiredCapital, 0.0)
@@ -161,12 +162,12 @@ class ProjectionEngineTest {
         val engine = ProjectionEngine(params)
         val years = engine.findYearsToRetirement().years
 
-        // 5. Налог на прирост капитала 20% с учетом доли прибыли Blended Model
-        assertEquals(12.16, years, 0.01)
+        // Доля прироста по V/W даёт 12,21 года вместо 12,16 (+0,05 года).
+        assertEquals(12.21, years, 0.01)
 
-        // Налог 20% отодвигает срок FIRE по сравнению с базой (12.16 против 11.29)
+        // Налог 20% отодвигает срок FIRE по сравнению с базой (12.21 против 11.29)
         assertTrue(years > 11.29)
-        val taxFactor = engine.getTaxFactorAt(years, 80.0 - (35 + years), engine.requiredCapitalAt(years))
+        val taxFactor = engine.getTaxFactorAt(years)
         assertTrue(taxFactor > 1.0)
     }
 
@@ -186,19 +187,55 @@ class ProjectionEngineTest {
         )
         val engine = ProjectionEngine(params)
         val t = 12.0
-        val yearsInRetirement = 30.0
-        val baseReq = 8_000_000.0
-        val taxInfo = engine.taxInfo(t, yearsInRetirement, baseReq)
+        val taxInfo = engine.taxInfo(t)
 
         assertEquals(480_000.0, engine.ongoingAnnualExpenses, 0.001)
         assertEquals(720_000.0, engine.ongoingAnnualCashFlow, 0.001)
-        assertEquals(taxInfo.factor, engine.getTaxFactorAt(t, yearsInRetirement, baseReq), 0.000001)
-        assertEquals(taxInfo.effectiveRate * 100.0, engine.getEffectiveTaxRateAt(t, yearsInRetirement, baseReq), 0.000001)
-        assertEquals(taxInfo.gainShare * 100.0, engine.getGainShareAt(t, yearsInRetirement, baseReq), 0.000001)
+        assertEquals(taxInfo.factor, engine.getTaxFactorAt(t), 0.000001)
+        assertEquals(taxInfo.effectiveRate * 100.0, engine.getEffectiveTaxRateAt(t), 0.000001)
+        assertEquals(taxInfo.gainShare * 100.0, engine.getGainShareAt(t), 0.000001)
     }
 
     @Test
-    fun testNoFinancialAssetsKeepTaxZeroEvenWithoutLiquidAssets() {
+    fun testTaxUsesFullPresentValueAndUndiscountedExpenses() {
+        val engine = ProjectionEngine(ProjectionParams(
+            currentAge = 40,
+            lifeExpectancy = 60,
+            startCapital = 0.0,
+            annualCashFlow = 0.0,
+            annualExpenses = 1_600.0,
+            realReturnRate = 0.05,
+            temporaryExpenses = listOf(
+                TemporaryExpense(100.0, 3.0),
+                TemporaryExpense(300.0, 8.0),
+                TemporaryExpense(200.0, 25.0)
+            ),
+            deferredAnnualExpenseReduction = 400.0,
+            deferredStartYears = 9.0,
+            capitalGainsTaxPercent = 20.0
+        ))
+
+        // At t=5, 15 years of ongoing expenses, 11 years of reductions and 3/15 years of active payments.
+        val presentValue = 10_539.081041
+        val spend = 14_500.0
+        val gainShare = 1.0 - presentValue / spend
+        assertEquals(presentValue, engine.requiredCapitalAt(5.0, fixedTaxFactor = 1.0), 0.000001)
+        assertEquals(gainShare * 100.0, engine.getGainShareAt(5.0), 0.000001)
+        assertEquals(gainShare * 20.0, engine.getEffectiveTaxRateAt(5.0), 0.000001)
+        assertEquals(presentValue / (1.0 - gainShare * 0.2), engine.requiredCapitalAt(5.0), 0.000001)
+
+        // At t=10, the reduction applies immediately and only the payment capped at the horizon remains.
+        val reducedPresentValue = 6_177.387943
+        assertEquals(reducedPresentValue, engine.requiredCapitalAt(10.0, fixedTaxFactor = 1.0), 0.000001)
+        assertEquals((1.0 - reducedPresentValue / 8_000.0) * 100.0, engine.getGainShareAt(10.0), 0.000001)
+
+        val trajectory = engine.buildTrajectory(precomputedYearsToRetire = 5.0)
+        assertEquals(engine.requiredCapitalAt(5.0), trajectory[5].requiredCapital, 0.000001)
+        assertEquals(reducedPresentValue / (1.0 - gainShare * 0.2), trajectory[10].requiredCapital, 0.000001)
+    }
+
+    @Test
+    fun testTaxVanishesWithNoGainOrRetirementSpending() {
         val common = ProjectionParams(
             currentAge = 35,
             lifeExpectancy = 80,
@@ -208,41 +245,27 @@ class ProjectionEngineTest {
             realReturnRate = 0.05,
             capitalGainsTaxPercent = 20.0
         )
-        val noAssets = ProjectionEngine(common.copy(financialAssets = 0.0, liquidAssets = 0.0))
-        val withoutTax = ProjectionEngine(common.copy(capitalGainsTaxPercent = 0.0))
-
-        assertEquals(1.0, noAssets.finRatio, 0.0)
-        assertEquals(0.0, noAssets.getEffectiveTaxRateAt(0.0, 30.0, 0.0), 0.0)
-        assertEquals(0.0, noAssets.getGainShareAt(0.0, 30.0, 0.0), 0.0)
-        assertEquals(1.0, noAssets.getTaxFactorAt(0.0, 30.0, 0.0), 0.0)
-        assertEquals(
-            withoutTax.findYearsToRetirement().years,
-            noAssets.findYearsToRetirement().years,
-            0.01
-        )
-    }
-
-    @Test
-    fun testLiquidAssetsWithoutFinancialAssetsKeepZeroCapitalGainsTax() {
-        val common = ProjectionParams(
-            currentAge = 35,
-            lifeExpectancy = 80,
-            startCapital = 100_000.0,
-            annualCashFlow = 20_000.0,
-            annualExpenses = 10_000.0,
-            realReturnRate = 0.05,
-            capitalGainsTaxPercent = 20.0
-        )
-        val withLiquidAssets = ProjectionEngine(
-            common.copy(financialAssets = 0.0, liquidAssets = 50_000.0)
-        )
-        val withoutTax = ProjectionEngine(
-            common.copy(financialAssets = 0.0, liquidAssets = 50_000.0, capitalGainsTaxPercent = 0.0)
+        val cases = listOf(
+            common.copy(realReturnRate = -0.05) to 0.0,
+            common.copy(realReturnRate = 0.0) to 0.0,
+            common.copy(realReturnRate = 0.0001) to 0.0,
+            common.copy(annualExpenses = 0.0) to 0.0,
+            common.copy(deferredAnnualExpenseReduction = common.annualExpenses, deferredStartYears = 5.0) to 5.0,
+            common.copy(isAgeValid = false) to 0.0,
+            common.copy(lifeExpectancy = common.currentAge) to 0.0,
+            common to 45.0,
+            common to 46.0
         )
 
-        assertEquals(0.0, withLiquidAssets.getEffectiveTaxRateAt(0.0, 30.0, 0.0), 0.0)
-        assertEquals(1.0, withLiquidAssets.getTaxFactorAt(0.0, 30.0, 0.0), 0.0)
-        assertEquals(withoutTax.findYearsToRetirement().years, withLiquidAssets.findYearsToRetirement().years, 0.01)
+        for ((params, t) in cases) {
+            val engine = ProjectionEngine(params)
+            assertEquals(0.0, engine.getGainShareAt(t), 0.0)
+            assertEquals(0.0, engine.getEffectiveTaxRateAt(t), 0.0)
+            assertEquals(1.0, engine.getTaxFactorAt(t), 0.0)
+            if (t >= engine.maxYears) {
+                assertEquals(0.0, engine.requiredCapitalAt(t), 0.0)
+            }
+        }
     }
 
     @Test
@@ -261,8 +284,8 @@ class ProjectionEngineTest {
         val engine = ProjectionEngine(params)
 
         assertEquals(11.29, engine.findYearsToRetirement().years, 0.01)
-        assertEquals(0.0, engine.getEffectiveTaxRateAt(10.0, 20.0, 1_000_000.0), 0.0)
-        assertEquals(1.0, engine.getTaxFactorAt(10.0, 20.0, 1_000_000.0), 0.0)
+        assertEquals(0.0, engine.getEffectiveTaxRateAt(10.0), 0.0)
+        assertEquals(1.0, engine.getTaxFactorAt(10.0), 0.0)
     }
 
     @Test
@@ -571,9 +594,7 @@ class ProjectionEngineTest {
         for (params in profiles) {
             val engine = ProjectionEngine(params)
             val res = engine.findYearsToRetirement()
-            val remYears = (engine.maxYears - res.years).coerceAtLeast(0.0)
-            val baseReq = engine.computeBaseRequirement(res.years, remYears)
-            val taxInfo = engine.taxInfo(res.years, remYears, baseReq)
+            val taxInfo = engine.taxInfo(res.years)
             val retirementTargetCapital = engine.requiredCapitalAt(res.years, fixedTaxFactor = taxInfo.factor)
 
             val trajectory = engine.buildTrajectory(

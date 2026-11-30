@@ -299,11 +299,9 @@ class FinancialConsistencyIntegrationTest {
             val input = profile.input
             val metrics = FinanceCalculator.calculate(input, today = today)
             val engine = ProjectionEngine(ProjectionParams.from(input, today = today))
-            val years = (input.lifeExpectancy - metrics.retirementAge).coerceAtLeast(0.0)
-            val baseRequirement = engine.computeBaseRequirement(metrics.yearsToRetirement, years)
-            assertEquals(profile.name, engine.getEffectiveTaxRateAt(metrics.yearsToRetirement, years, baseRequirement), metrics.effectiveCapitalGainsTaxRate, 0.000001)
-            assertEquals(profile.name, engine.getGainShareAt(metrics.yearsToRetirement, years, baseRequirement), metrics.capitalGainsGainSharePercent, 0.000001)
-            if (input.financialAssets == 0.0 || input.lifeExpectancy <= metrics.currentAge ||
+            assertEquals(profile.name, engine.getEffectiveTaxRateAt(metrics.yearsToRetirement), metrics.effectiveCapitalGainsTaxRate, 0.000001)
+            assertEquals(profile.name, engine.getGainShareAt(metrics.yearsToRetirement), metrics.capitalGainsGainSharePercent, 0.000001)
+            if (input.lifeExpectancy <= metrics.currentAge ||
                 metrics.fireStatus == FireStatus.UNREACHABLE || !metrics.isAgeValid) {
                 assertEquals(profile.name, 0.0, metrics.effectiveCapitalGainsTaxRate, 0.0)
                 assertEquals(profile.name, 0.0, metrics.capitalGainsGainSharePercent, 0.0)
