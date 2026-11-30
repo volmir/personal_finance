@@ -475,24 +475,26 @@ class OrchestratorTests(QueueHelpers, unittest.TestCase):
         self.assertFalse((self.repo / 'orchestrator/archive').exists())
 
     def test_configured_models_and_default_push(self):
-        configured = json.loads((self.repo / 'orchestrator/config.json').read_text())
-        expected = {'light': 'gpt-5.6-luna', 'standard': 'gpt-6.1-sol', 'heavy': 'gpt-6.1-sol'}
-        self.assertEqual(configured['models']['codex'], expected)
+        models = {'light': 'test-codex-light', 'standard': 'test-codex-standard', 'heavy': 'test-codex-heavy'}
+        efforts = {'light': 'medium', 'standard': 'medium', 'heavy': 'high'}
+        self.set_config(commit=False, models={'codex': models}, efforts=efforts)
         self.assertTrue(module.DEFAULTS['push'])
         self.save_tasks(task(tier='light') + '\n' + task('B', 'true') + '\n' + task('C', 'true', tier='heavy'))
         self.commit()
         output = self.run_cli('--list')
-        for model in expected.values():
+        for model in models.values():
             self.assertIn(model, output)
         remote = self.base / 'default-push.git'
         subprocess.run(['git', 'init', '--bare', '-q', str(remote)], check=True, env=self.env)
         self.g('remote', 'add', 'origin', str(remote))
         self.run_cli('--push')
-        for call, tier, effort in zip(self.calls(), ('light', 'standard', 'heavy'), ('medium', 'medium', 'high')):
+        calls = self.calls()
+        self.assertEqual(len(calls), len(models))
+        for call, tier in zip(calls, models):
             with self.subTest(tier=tier):
                 args = call['args']
-                self.assertEqual(args[args.index('--model') + 1], expected[tier])
-                self.assertIn(f'model_reasoning_effort="{effort}"', args)
+                self.assertEqual(args[args.index('--model') + 1], models[tier])
+                self.assertIn(f'model_reasoning_effort="{efforts[tier]}"', args)
         self.assertEqual(self.g('rev-parse', 'HEAD'), self.g('rev-parse', 'origin/main'))
 
     def test_push_by_default_with_minimal_config(self):
