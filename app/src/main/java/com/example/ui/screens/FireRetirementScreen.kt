@@ -567,6 +567,7 @@ fun FireRetirementScreen(
                             text = strings.fireTrajectoryTitle,
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
                         )
+                        Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             text = strings.fireTrajectorySubtitle,
                             style = MaterialTheme.typography.bodySmall.copy(

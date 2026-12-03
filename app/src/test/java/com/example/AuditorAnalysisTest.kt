@@ -352,7 +352,7 @@ class AuditorAnalysisTest {
         val export = opinion.toFormattedShareText(input, metrics, AppLanguage.RU)
 
         assertTrue(export.contains("Допущения модели"))
-        assertTrue(export.contains("ориентир, а не прогноз и не гарантия"))
+        assertTrue(export.contains("Модель предполагает постоянную номинальную доходность"))
         assertTrue(export.indexOf("Допущения модели") < export.indexOf("⚠️ Важно"))
     }
 

@@ -25,12 +25,12 @@ class ApprovedUiRegressionTest {
     @Test
     fun `assessment uses its localized heading and preserves savings titles without a colon`() {
         val titles = mapOf(
-            AppLanguage.RU to "Комплексная финансовая оценка",
-            AppLanguage.EN to "Overall Financial Assessment",
-            AppLanguage.DE to "Finanzielle Gesamtbewertung",
-            AppLanguage.FR to "Évaluation financière globale",
-            AppLanguage.IT to "Valutazione finanziaria complessiva",
-            AppLanguage.ES to "Evaluación financiera global"
+            AppLanguage.RU to "Финансовая оценка",
+            AppLanguage.EN to "Financial Assessment",
+            AppLanguage.DE to "Finanzielle Bewertung",
+            AppLanguage.FR to "Évaluation financière",
+            AppLanguage.IT to "Valutazione finanziaria",
+            AppLanguage.ES to "Evaluación financiera"
         )
         for (lang in AppLanguage.values()) {
             val strings = getAppStrings(lang)
@@ -53,7 +53,7 @@ class ApprovedUiRegressionTest {
     fun `approved Russian navigation and section labels are unchanged`() {
         assertEquals("Посмотреть показатели", StringsRu.calculateButtonText)
         assertEquals("Анализ", StringsRu.tabScoresShort)
-        assertEquals("Комплексная финансовая оценка", StringsRu.scoresHeaderTitle)
+        assertEquals("Финансовая оценка", StringsRu.scoresHeaderTitle)
         assertEquals("Капитал и риски", StringsRu.categoryCapitalRisks)
         assertEquals("FIRE", StringsRu.tabFireShort)
         assertEquals("Бенчмарки", StringsRu.categoryBenchmarks)

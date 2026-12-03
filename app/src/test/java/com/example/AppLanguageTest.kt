@@ -89,6 +89,22 @@ class AppLanguageTest {
     }
 
     @Test
+    fun assessmentTableColumnLabelsAreLocalized() {
+        val expected = mapOf(
+            AppLanguage.RU to ("Показатель" to "Вес"),
+            AppLanguage.EN to ("Indicator" to "Weight"),
+            AppLanguage.DE to ("Kennzahl" to "Gewicht"),
+            AppLanguage.FR to ("Indicateur" to "Poids"),
+            AppLanguage.IT to ("Indicatore" to "Peso"),
+            AppLanguage.ES to ("Indicador" to "Peso")
+        )
+        for (language in AppLanguage.entries) {
+            val strings = getAppStrings(language)
+            assertEquals(expected.getValue(language), strings.assessmentMethodologyIndicatorLabel to strings.assessmentMethodologyWeightLabel)
+        }
+    }
+
+    @Test
     fun fromLocaleCodePreservesAllSupportedLanguagesAndEnglishFallback() {
         assertEquals(AppLanguage.RU, AppLanguage.fromLocaleCode("ru"))
         assertEquals(AppLanguage.RU, AppLanguage.fromLocaleCode("be"))

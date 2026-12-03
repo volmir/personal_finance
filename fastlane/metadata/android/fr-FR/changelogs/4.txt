@@ -1,6 +1,7 @@
 • Saisie au clavier, défilement et accès aux champs du bas améliorés.
 • Position, filtres et aides ouvertes conservés entre onglets.
-• Indicateurs et analyse plus compacts ; formules et hypothèses repliables.
+• Indicateurs compacts ; tableau des poids, formules et hypothèses dépliables.
 • Panneau fixe comparant le délai et l’âge FIRE aux valeurs de base.
 • Délais FIRE arrondis au dixième d’année ; traductions et export du score corrigés.
+• Titre d’évaluation et exports abrégés.
 • Lisibilité, accessibilité et lancement en thème sombre améliorés.

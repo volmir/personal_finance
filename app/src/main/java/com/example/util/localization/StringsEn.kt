@@ -374,7 +374,7 @@ val StringsEn: AppStrings = object : AppStrings {
     override val metricUnavailableValue: String = "—"
 
     override val scoreUnavailable: String = "Score unavailable"
-    override val scoresHeaderTitle: String = "Overall Financial Assessment"
+    override val scoresHeaderTitle: String = "Financial Assessment"
     override val scoresShareReportChooser: String = "Share Report"
     override val scoresGaugeOutOf: (max: Int) -> String = { max -> "of $max" }
     override val scoresTotalResult: (score: String) -> String = { score -> "Overall Score: $score of 10" }
@@ -401,6 +401,8 @@ val StringsEn: AppStrings = object : AppStrings {
     override val auditorOpinionSubtitle: (count: Int) -> String = { count -> "Audit indicators: $count" }
     override val auditAssessmentCoverage: (coverage: Int) -> String = { coverage -> "Incomplete assessment · $coverage% of original weights covered. Unavailable indicators are listed below." }
     override val assessmentMethodologyTitle: String = "Scoring methodology"
+    override val assessmentMethodologyIndicatorLabel: String = "Indicator"
+    override val assessmentMethodologyWeightLabel: String = "Weight"
     override val assessmentGroupBudget: String = "Budget"
     override val assessmentGroupReserve: String = "Reserve"
     override val assessmentGroupDebt: String = "Debt"
@@ -579,9 +581,12 @@ val StringsEn: AppStrings = object : AppStrings {
     override val assumptionsDisclaimerTitle: String = "Disclaimer"
     override val assumptionsDisclaimerBody: (returnRate: String, inflation: String) -> String = { returnRate, inflation -> fireAssumptionsBody(returnRate, inflation) }
     override val fireAssumptionsTitle: String = "Model assumptions"
+    override val fireAssumptionsSummary: (returnRate: String, inflation: String) -> String = { returnRate, inflation ->
+        "The model assumes a constant nominal return of $returnRate and inflation of $inflation. It excludes other taxes, the sequence of market returns and income inflation."
+    }
     override val fireAssumptionsBody: (returnRate: String, inflation: String) -> String = { returnRate, inflation ->
         listOf(
-            "The model assumes a constant nominal return of $returnRate and inflation of $inflation. It excludes other taxes, the sequence of market returns and income inflation.",
+            fireAssumptionsSummary(returnRate, inflation),
             "B0 = L + F − max(0, D0 − P) − U\n" +
                 "L and F are the liquid and financial assets available after scenario adjustments, P is the remaining property value, D0 is the original debt and U is new uncovered scenario debt. Property itself earns no investment return. The model treats payments on original debt up to P as part of the stated expenses. A higher debt within that limit can leave FIRE unchanged if expenses stay the same. Original debt above P and all of U reduce the starting position.",
             "The starting position can be negative. On the chart, values below zero represent a deficit. The deficit earns no investment return and is modeled at 0% real interest. Future savings pay it off before any capital is invested. The model treats all positive available capital and subsequent savings as invested, even when current financial assets are zero. It does not model creditworthiness, actual interest or loan terms. Reaching FIRE gives no guarantee that actual loans will be paid off, especially the part treated as covered by P.",

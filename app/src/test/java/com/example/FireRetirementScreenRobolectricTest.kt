@@ -25,6 +25,7 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -667,6 +668,15 @@ class FireRetirementScreenRobolectricTest {
         composeRule.onNodeWithTag("fire_parameters_card").assertIsDisplayed()
         list.performScrollToNode(hasTestTag("fire_trajectory_card"))
         composeRule.onNodeWithTag("fire_trajectory_card").assertIsDisplayed()
+        val trajectoryCard = hasAnyAncestor(hasTestTag("fire_trajectory_card"))
+        val titleBounds = composeRule.onNode(trajectoryCard and hasText(strings.fireTrajectoryTitle), useUnmergedTree = true)
+            .assertIsDisplayed().getUnclippedBoundsInRoot()
+        val subtitleBounds = composeRule.onNode(trajectoryCard and hasText(strings.fireTrajectorySubtitle), useUnmergedTree = true)
+            .assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertEquals(
+            "gap between the trajectory title and deficit note",
+            8f, (subtitleBounds.top - titleBounds.bottom).value, 0.5f
+        )
         list.performScrollToNode(hasText(strings.fireAssumptionsTitle))
         composeRule.onAllNodes(hasText(strings.fireAssumptionsTitle), useUnmergedTree = true)
             .assertCountEquals(1)

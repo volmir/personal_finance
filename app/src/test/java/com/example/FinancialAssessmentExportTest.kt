@@ -46,6 +46,28 @@ class FinancialAssessmentExportTest {
         }
     }
 
+    @Test
+    fun `all exports omit the detailed FIRE assumptions in every language`() {
+        val metrics = FinanceCalculator.calculate(base, today = today)
+        for (lang in AppLanguage.entries) {
+            val strings = getAppStrings(lang)
+            val assumptions = strings.fireAssumptionsBody(
+                Formatters.formatPercent(base.nominalReturnPercent, lang),
+                Formatters.formatPercent(base.inflationPercent, lang)
+            ).split("\n\n")
+            val exports = listOf(
+                AuditorAnalysisGenerator.generateScoreReport(base, metrics, lang),
+                AuditorAnalysisGenerator.generate(base, metrics, lang).toFormattedShareText(base, metrics, lang),
+                AuditorAnalysisGenerator.generateExportSummary(base, metrics, lang)
+            )
+            for (text in exports) {
+                for (line in assumptions.drop(1).flatMap { it.lines() }) {
+                    assertFalse("$lang: $line", text.contains(line))
+                }
+            }
+        }
+    }
+
     private fun assertExports(input: FinancialInputData, metrics: CalculatedMetrics, lang: AppLanguage) {
         val strings = getAppStrings(lang)
         val scores = metrics.scores
@@ -135,7 +157,7 @@ class FinancialAssessmentExportTest {
 
         for (text in listOf(report, audit, results)) {
             assertExactlyOnce("📐 ${strings.fireAssumptionsTitle}", text)
-            assertExactlyOnce(strings.fireAssumptionsBody(
+            assertExactlyOnce(strings.fireAssumptionsSummary(
                 Formatters.formatPercent(input.nominalReturnPercent, lang),
                 Formatters.formatPercent(input.inflationPercent, lang)
             ), text)

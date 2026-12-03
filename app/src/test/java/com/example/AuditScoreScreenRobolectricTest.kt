@@ -25,19 +25,21 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyChild
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasParent
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.model.FinancialInputData
@@ -211,9 +213,10 @@ class AuditScoreScreenRobolectricTest {
             strings.auditFidelityTitle to FinancialAssessmentId.FIDELITY.weightPercent,
             strings.auditCfsTitle to FinancialAssessmentId.CFS.weightPercent
         )
-        val expandedTexts = weightedLabels.map { (name, weight) ->
-            "$name · ${percentFormat.format(weight / 100.0)}"
-        } + listOf(
+        val tableRows = listOf("Показатель" to "Вес") + weightedLabels.map { (name, weight) ->
+            name to percentFormat.format(weight / 100.0)
+        }
+        val notes = listOf(
             "${strings.auditRealReturnTitle} · ${strings.auditForecastOnly}",
             strings.assessmentMethodologyBody(Formatters.formatScore(FinancialMetricEvaluator.ASSESSMENT_SCORE_CAP, lang))
         )
@@ -240,18 +243,44 @@ class AuditScoreScreenRobolectricTest {
         assertEquals(strings.metricCardCollapse, toggle.fetchSemanticsNode().config[SemanticsActions.OnClick].label)
 
         val contents = hasAnyAncestor(hasTestTag("assessment_methodology_body"))
+        val table = hasAnyAncestor(hasTestTag("assessment_methodology_table"))
         val textNodes = contents and SemanticsMatcher.keyIsDefined(SemanticsProperties.Text)
-        composeRule.onAllNodes(textNodes, useUnmergedTree = true).assertCountEquals(expandedTexts.size)
+        composeRule.onAllNodes(textNodes, useUnmergedTree = true).assertCountEquals(tableRows.size * 2 + notes.size)
+        composeRule.onAllNodes(table and SemanticsMatcher.keyIsDefined(SemanticsProperties.Text), useUnmergedTree = true)
+            .assertCountEquals(tableRows.size * 2)
         val headerBounds = composeRule.onNodeWithTag(headerTag).getUnclippedBoundsInRoot()
+        val weightRight = composeRule.onNode(table and hasText("Вес"), useUnmergedTree = true)
+            .getUnclippedBoundsInRoot().right
         var previousBottom = toggle.getUnclippedBoundsInRoot().bottom
-        for (text in expandedTexts) {
-            val node = composeRule.onNode(contents and hasText(text), useUnmergedTree = true)
+        for ((name, weight) in tableRows) {
+            val nameNode = composeRule.onNode(table and hasText(name), useUnmergedTree = true)
+            val weightNode = composeRule.onNode(
+                table and hasText(weight) and hasParent(hasAnyChild(hasText(name))), useUnmergedTree = true
+            )
+            assertTextFits(nameNode)
+            assertTextFits(weightNode)
+            val nameBounds = nameNode.getUnclippedBoundsInRoot()
+            val weightBounds = weightNode.getUnclippedBoundsInRoot()
+            assertTrue(nameBounds.top >= previousBottom && weightBounds.top >= previousBottom)
+            assertTrue(nameBounds.left >= headerBounds.left && nameBounds.right <= weightBounds.left)
+            assertTrue(weightBounds.top < nameBounds.bottom && nameBounds.top < weightBounds.bottom)
+            assertEquals(weightRight, weightBounds.right)
+            assertTrue(weightBounds.right <= headerBounds.right)
+            previousBottom = maxOf(nameBounds.bottom, weightBounds.bottom)
+        }
+        for (text in notes) {
+            val node = composeRule.onNode(contents and !table and hasText(text), useUnmergedTree = true)
             assertTextFits(node)
             val bounds = node.getUnclippedBoundsInRoot()
             assertTrue(bounds.top >= previousBottom)
             assertTrue(bounds.left >= headerBounds.left && bounds.right <= headerBounds.right)
             previousBottom = bounds.bottom
         }
+        val footnote = composeRule.onNode(contents and !table and hasText(notes.first()), useUnmergedTree = true)
+        val footnoteLayouts = mutableListOf<TextLayoutResult>()
+        val readFootnoteLayout = footnote.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult]
+        assertTrue(requireNotNull(readFootnoteLayout.action)(footnoteLayouts))
+        assertEquals(FontStyle.Italic, footnoteLayouts.single().layoutInput.style.fontStyle)
         assertTrue(previousBottom <= headerBounds.bottom)
         toggle.performClick()
         body.assertDoesNotExist()
@@ -643,7 +672,15 @@ class AuditScoreScreenRobolectricTest {
         assertEquals(1, actualReport.windowed(statusDesc.length).count { it == statusDesc })
         assertTrue(actualReport.lines()[3].startsWith("• Денежный поток —"))
         val total = Formatters.formatScore(requireNotNull(metrics.scores.totalScore), AppLanguage.RU)
-        composeRule.onNodeWithText(StringsRu.scoresTotalResult(total)).assertExists()
+        val header = hasAnyAncestor(hasTestTag("audit_score_header_card"))
+        val scoreBounds = composeRule.onNode(header and hasText(StringsRu.scoresTotalResult(total)), useUnmergedTree = true)
+            .assertIsDisplayed().getUnclippedBoundsInRoot()
+        val summaryBounds = composeRule.onNode(header and hasText(statusDesc), useUnmergedTree = true)
+            .assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertEquals(
+            "gap between the score and assessment summary",
+            12f, (summaryBounds.top - scoreBounds.bottom).value, 0.5f
+        )
 
         val auditList = composeRule.onNode(hasScrollAction())
         auditList.performScrollToNode(hasTestTag("auditor_opinion_card"))

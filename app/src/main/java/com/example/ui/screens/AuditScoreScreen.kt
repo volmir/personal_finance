@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import android.content.Intent
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -26,6 +27,7 @@ import androidx.compose.material.icons.outlined.Analytics
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -41,8 +43,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.data.model.CalculatedMetrics
 import com.example.data.model.FinancialInputData
@@ -170,6 +176,8 @@ fun AuditScoreScreen(
                             }
                         )
                     )
+
+                    Spacer(modifier = Modifier.height(12.dp))
 
                     Text(
                         text = summary.copy(notes = summary.notes - strings.assessmentSummaryNoteIncomplete).text,
@@ -499,36 +507,57 @@ private fun AssessmentMethodology(expanded: Boolean, onToggle: () -> Unit) {
 
     if (expanded) {
         val percentFormat = NumberFormat.getPercentInstance(lang.locale)
-        fun withWeight(name: String, weight: Int): String =
-            "$name · ${percentFormat.format(weight / 100.0)}"
 
         Column(
             modifier = Modifier.fillMaxWidth().testTag("assessment_methodology_body"),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            for (group in FinancialAssessmentGroup.entries) {
-                val groupName = when (group) {
-                    FinancialAssessmentGroup.BUDGET -> strings.assessmentGroupBudget
-                    FinancialAssessmentGroup.RESERVE -> strings.assessmentGroupReserve
-                    FinancialAssessmentGroup.DEBT -> strings.assessmentGroupDebt
-                    FinancialAssessmentGroup.CAPITAL -> strings.assessmentGroupCapital
-                }
+            Surface(
+                modifier = Modifier.fillMaxWidth().testTag("assessment_methodology_table"),
+                shape = RoundedCornerShape(8.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
                 Column {
-                    Text(
-                        text = withWeight(groupName, group.weightPercent),
-                        style = MaterialTheme.typography.labelLarge
+                    AssessmentWeightRow(
+                        name = strings.assessmentMethodologyIndicatorLabel,
+                        weight = strings.assessmentMethodologyWeightLabel,
+                        style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .semantics { heading() }
                     )
-                    for (id in FinancialAssessmentId.entries.filter { it.group == group }) {
-                        Text(
-                            text = withWeight(strings.assessmentIndicatorTitle(id), id.weightPercent),
-                            style = MaterialTheme.typography.bodySmall
+                    for (group in FinancialAssessmentGroup.entries) {
+                        val groupName = when (group) {
+                            FinancialAssessmentGroup.BUDGET -> strings.assessmentGroupBudget
+                            FinancialAssessmentGroup.RESERVE -> strings.assessmentGroupReserve
+                            FinancialAssessmentGroup.DEBT -> strings.assessmentGroupDebt
+                            FinancialAssessmentGroup.CAPITAL -> strings.assessmentGroupCapital
+                        }
+                        HorizontalDivider()
+                        AssessmentWeightRow(
+                            name = groupName,
+                            weight = percentFormat.format(group.weightPercent / 100.0),
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                            modifier = Modifier
+                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                                .semantics { heading() }
                         )
+                        for (id in FinancialAssessmentId.entries.filter { it.group == group }) {
+                            HorizontalDivider()
+                            AssessmentWeightRow(
+                                name = strings.assessmentIndicatorTitle(id),
+                                weight = percentFormat.format(id.weightPercent / 100.0),
+                                style = MaterialTheme.typography.bodySmall,
+                                nameIndent = 8.dp
+                            )
+                        }
                     }
                 }
             }
             Text(
                 text = "${strings.auditRealReturnTitle} · ${strings.auditForecastOnly}",
-                style = MaterialTheme.typography.bodySmall
+                style = MaterialTheme.typography.bodySmall.copy(fontStyle = FontStyle.Italic),
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
                 text = strings.assessmentMethodologyBody(
@@ -538,6 +567,26 @@ private fun AssessmentMethodology(expanded: Boolean, onToggle: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+    }
+}
+
+@Composable
+private fun AssessmentWeightRow(
+    name: String,
+    weight: String,
+    style: TextStyle,
+    modifier: Modifier = Modifier,
+    nameIndent: Dp = 0.dp
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 10.dp, vertical = 4.dp)
+            .semantics(mergeDescendants = true) {},
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(name, style = style, modifier = Modifier.weight(1f).padding(start = nameIndent).alignByBaseline())
+        Text(weight, style = style, modifier = Modifier.alignByBaseline())
     }
 }
 

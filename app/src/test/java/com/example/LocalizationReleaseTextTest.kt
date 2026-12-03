@@ -121,7 +121,7 @@ class LocalizationReleaseTextTest {
     }
 
     @Test
-    fun assumptionsDescribeFireModelInScreensAndAllExports() {
+    fun assumptionsDescribeFireModelOnScreens() {
         val phrases = mapOf(
             AppLanguage.RU to ("Налог на прирост капитала учитывается упрощённо" to "без учёта налогов"),
             AppLanguage.EN to ("Capital-gains tax is estimated in a simplified way" to "without accounting for taxes"),
@@ -131,7 +131,6 @@ class LocalizationReleaseTextTest {
             AppLanguage.ES to ("El impuesto sobre las plusvalías se estima de forma simplificada" to "sin contemplar impuestos")
         )
         val input = FinancialInputData.usAverageData()
-        val metrics = FinanceCalculator.calculate(input, today = today)
         for ((lang, phrasesForLanguage) in phrases) {
             val strings = getAppStrings(lang)
             val body = strings.fireAssumptionsBody(
@@ -154,9 +153,6 @@ class LocalizationReleaseTextTest {
             assertTrue("$lang: effective rate cap", strings.capitalGainsTaxFormula.contains("0%, 50%"))
             assertTrue("$lang: visible tax explanation", strings.capitalGainsTaxCategories
                 .flatMap { it.items }.all(body::contains))
-            assertTrue(AuditorAnalysisGenerator.generateScoreReport(input, metrics, lang).contains(body))
-            assertTrue(AuditorAnalysisGenerator.generateExportSummary(input, metrics, lang).contains(body))
-            assertTrue(AuditorAnalysisGenerator.generate(input, metrics, lang).toFormattedShareText(input, metrics, lang).contains(body))
         }
     }
 

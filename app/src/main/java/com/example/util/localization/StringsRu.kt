@@ -376,7 +376,7 @@ val StringsRu: AppStrings = object : AppStrings {
     override val metricUnavailableValue: String = "—"
 
     override val scoreUnavailable: String = "Оценка недоступна"
-    override val scoresHeaderTitle: String = "Комплексная финансовая оценка"
+    override val scoresHeaderTitle: String = "Финансовая оценка"
     override val scoresShareReportChooser: String = "Поделиться отчетом"
     override val scoresGaugeOutOf: (max: Int) -> String = { max -> "из $max" }
     override val scoresTotalResult: (score: String) -> String = { score -> "Итоговый результат: $score из 10" }
@@ -403,6 +403,8 @@ val StringsRu: AppStrings = object : AppStrings {
     override val auditorOpinionSubtitle: (count: Int) -> String = { count -> "Показатели аудита: $count" }
     override val auditAssessmentCoverage: (coverage: Int) -> String = { coverage -> "Неполная оценка · учтено $coverage% исходных весов. Недоступные показатели указаны ниже." }
     override val assessmentMethodologyTitle: String = "Методика расчёта"
+    override val assessmentMethodologyIndicatorLabel: String = "Показатель"
+    override val assessmentMethodologyWeightLabel: String = "Вес"
     override val assessmentGroupBudget: String = "Бюджет"
     override val assessmentGroupReserve: String = "Резерв"
     override val assessmentGroupDebt: String = "Долги"
@@ -581,9 +583,12 @@ val StringsRu: AppStrings = object : AppStrings {
     override val assumptionsDisclaimerTitle: String = "Дисклеймер"
     override val assumptionsDisclaimerBody: (returnRate: String, inflation: String) -> String = { returnRate, inflation -> fireAssumptionsBody(returnRate, inflation) }
     override val fireAssumptionsTitle: String = "Допущения модели"
+    override val fireAssumptionsSummary: (returnRate: String, inflation: String) -> String = { returnRate, inflation ->
+        "Модель предполагает постоянную номинальную доходность $returnRate и инфляцию $inflation. Прочие налоги, последовательность рыночных подъёмов и падений и инфляция доходов не учитываются."
+    }
     override val fireAssumptionsBody: (returnRate: String, inflation: String) -> String = { returnRate, inflation ->
         listOf(
-            "Модель предполагает постоянную номинальную доходность $returnRate и инфляцию $inflation. Прочие налоги, последовательность рыночных подъёмов и падений и инфляция доходов не учитываются.",
+            fireAssumptionsSummary(returnRate, inflation),
             "B0 = L + F − max(0, D0 − P) − U\n" +
                 "L и F — ликвидные и финансовые активы после сценарных изменений, P — оставшаяся стоимость имущества, D0 — исходные долги, U — новый непокрытый долг по сценарию. Само имущество не инвестируется. Платежи по исходным долгам в пределах P условно включены в указанные расходы. Рост долга в этих пределах при прежних расходах может не повлиять на FIRE. Исходный долг сверх P и весь U уменьшают начальную позицию.",
             "Начальная позиция может быть отрицательной. На графике значения ниже нуля означают дефицит. На него не начисляется инвестиционная доходность, его реальная ставка принята равной 0%. Будущие накопления сначала погашают дефицит. Положительный доступный капитал и дальнейшие накопления считаются инвестируемыми, даже если финансовых активов сейчас нет. Модель не оценивает кредитоспособность, фактические проценты или сроки кредитов. Достижение FIRE не гарантирует погашение реальных кредитов, в особенности той части, которая считается покрытой P.",

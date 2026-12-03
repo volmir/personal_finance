@@ -1,6 +1,7 @@
 • Tastatureingabe, Scrollen und Zugang zu unteren Feldern verbessert.
 • Scrollpositionen, Filter und offene Hinweise bleiben beim Tabwechsel erhalten.
-• Kompaktere Kennzahlen und Analyse; Formeln und Annahmen per Antippen.
+• Kompakte Kennzahlen; Formeln, Annahmen und Gewichtstabelle ausklappbar.
 • Fixierte Simulationsübersicht vergleicht FIRE-Zeit und -Alter mit der Basis.
 • FIRE-Zeiten auf Zehnteljahre gerundet; Übersetzungen und Bewertungsexport korrigiert.
+• Kürzere Titel und Exporttexte.
 • Lesbarkeit, Barrierefreiheit und Start im dunklen Design verbessert.

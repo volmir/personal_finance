@@ -101,7 +101,7 @@ private fun StringBuilder.appendExportFooter(
     appendLine(strings.auditShareGeneratedBy)
     appendLine()
     appendLine("📐 ${strings.fireAssumptionsTitle}")
-    appendLine(strings.fireAssumptionsBody(
+    appendLine(strings.fireAssumptionsSummary(
         Formatters.formatPercent(inputData.nominalReturnPercent, lang),
         Formatters.formatPercent(inputData.inflationPercent, lang)
     ))

@@ -220,6 +220,8 @@ interface AppStrings {
     val auditorOpinionSubtitle: (count: Int) -> String
     val auditAssessmentCoverage: (coverage: Int) -> String
     val assessmentMethodologyTitle: String
+    val assessmentMethodologyIndicatorLabel: String
+    val assessmentMethodologyWeightLabel: String
     fun assessmentIndicatorTitle(id: FinancialAssessmentId): String = when (id) {
         FinancialAssessmentId.CASH_FLOW -> auditCashFlowTitle
         FinancialAssessmentId.SAVINGS_RATE -> auditSavingsRateTitle
@@ -404,6 +406,7 @@ interface AppStrings {
     val assumptionsDisclaimerTitle: String
     val assumptionsDisclaimerBody: (returnRate: String, inflation: String) -> String
     val fireAssumptionsTitle: String
+    val fireAssumptionsSummary: (returnRate: String, inflation: String) -> String
     val fireAssumptionsBody: (returnRate: String, inflation: String) -> String
 
     // Scenario feedback messages
