@@ -147,7 +147,7 @@ class AuditorAnalysisTest {
 
     @Test
     fun testAuditorAnalysisAllMetricsGrouping() {
-        val input = FinancialInputData.russiaAverageData()
+        val input = FinancialInputData.usAverageData()
         val metrics = FinanceCalculator.calculate(input)
 
         val opinion = AuditorAnalysisGenerator.generate(input, metrics, AppLanguage.RU)
@@ -252,7 +252,7 @@ class AuditorAnalysisTest {
 
     @Test
     fun testExportSummaryContents() {
-        val input = FinancialInputData.russiaAverageData()
+        val input = FinancialInputData.usAverageData()
         val metrics = FinanceCalculator.calculate(input)
 
         val export = AuditorAnalysisGenerator.generateExportSummary(input, metrics, AppLanguage.RU)
@@ -346,7 +346,7 @@ class AuditorAnalysisTest {
 
     @Test
     fun testAnalyticsShareIncludesModelAssumptionsBeforeLegalDisclaimer() {
-        val input = FinancialInputData.russiaAverageData()
+        val input = FinancialInputData.usAverageData()
         val metrics = FinanceCalculator.calculate(input)
         val opinion = AuditorAnalysisGenerator.generate(input, metrics, AppLanguage.RU)
         val export = opinion.toFormattedShareText(input, metrics, AppLanguage.RU)

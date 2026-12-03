@@ -211,7 +211,7 @@ class ScenarioSimulationTest {
 
     @Test
     fun testSimulatorDynamicScalesRecalculation() {
-        val input = FinancialInputData.russiaAverageData()
+        val input = FinancialInputData.usAverageData()
         val metrics = FinanceCalculator.calculate(input, today = today)
 
         val savingsConfig = SimulatorScaleCalculator.calculateSavingsConfig(

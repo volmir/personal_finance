@@ -24,8 +24,6 @@ data class FinancialInputData(
         fun usAverageData(): FinancialInputData = FinancialInputData()
 
         fun defaultData(): FinancialInputData = usAverageData()
-        fun sampleData(): FinancialInputData = usAverageData()
-        fun russiaAverageData(): FinancialInputData = usAverageData()
     }
 }
 
