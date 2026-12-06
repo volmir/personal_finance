@@ -101,6 +101,17 @@ class CapitalGainsTaxTest {
         assertEquals(metrics20.retirementTargetCapital, metricsNoFin.retirementTargetCapital, 0.0)
         assertEquals(metrics20.yearsToRetirement, metricsNoFin.yearsToRetirement, 0.0)
 
+        // Compare tax rates at the same point in the projection with only liquid assets.
+        val taxedEngine = ProjectionEngine(ProjectionParams.from(inputNoFin, today = today))
+        val untaxedEngine = ProjectionEngine(
+            ProjectionParams.from(inputNoFin.copy(capitalGainsTaxPercent = 0.0), today = today)
+        )
+        val t = 20.0
+        assertTrue(t > 0.0 && t < taxedEngine.maxYears)
+        assertEquals(0.0, untaxedEngine.getEffectiveTaxRateAt(t), 0.0)
+        assertTrue(taxedEngine.getEffectiveTaxRateAt(t) > 0.0)
+        assertTrue(taxedEngine.requiredCapitalAt(t) > untaxedEngine.requiredCapitalAt(t))
+
         // 5. Export summary includes capital gains tax in Block 1 and full effective rate in Block 2 (both RU and EN)
         val exportRu = AuditorAnalysisGenerator.generateExportSummary(baseInput, metrics20, AppLanguage.RU)
         assertTrue(exportRu.contains("Номинальная доходность:"))

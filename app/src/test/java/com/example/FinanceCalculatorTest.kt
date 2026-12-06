@@ -747,7 +747,7 @@ class FinanceCalculatorTest {
         )
         val metrics = FinanceCalculator.calculate(input, today = LocalDate.of(2026, 11, 30))
 
-        // V/W учитывает будущую доходность: ставка 0 → 9,759%, доля прироста 0 → 48,796%.
+        // Будущий прирост капитала учитывается и при нулевых финансовых активах.
         assertEquals(9.759, metrics.effectiveCapitalGainsTaxRate, 0.001)
         assertEquals(48.796, metrics.capitalGainsGainSharePercent, 0.001)
         assertFalse(metrics.yearsToRetirement.isNaN())

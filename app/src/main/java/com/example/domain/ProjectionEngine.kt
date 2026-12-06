@@ -26,8 +26,6 @@ data class ProjectionParams(
     val temporaryExpenses: List<TemporaryExpense> = emptyList(),
     val deferredAnnualExpenseReduction: Double = 0.0,
     val deferredStartYears: Double = 18.0,
-    val financialAssets: Double = 0.0,
-    val liquidAssets: Double = 0.0,
     val capitalGainsTaxPercent: Double = 0.0,
     val isAgeValid: Boolean = true,
     val annualIncomeReduction: AnnualIncomeReduction? = null
@@ -73,8 +71,6 @@ data class ProjectionParams(
                 temporaryExpenses = temporaryExpenses,
                 deferredAnnualExpenseReduction = deferredAnnualExpenseReduction,
                 deferredStartYears = deferredStartYears,
-                financialAssets = input.financialAssets,
-                liquidAssets = input.liquidAssets,
                 capitalGainsTaxPercent = FinancialInputLimits.clampTaxPercent(input.capitalGainsTaxPercent),
                 isAgeValid = isAgeValid,
                 annualIncomeReduction = annualIncomeReduction

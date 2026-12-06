@@ -275,7 +275,6 @@ class ProjectionEngineTest {
             annualCashFlow = 0.0,
             annualExpenses = 1_000_000.0,
             realReturnRate = -0.75,
-            financialAssets = 100_000.0,
             capitalGainsTaxPercent = 100.0
         ))
         assertEquals(FinancialInputLimits.MIN_REAL_RETURN_RATE, engine.r, 0.0)
@@ -296,8 +295,6 @@ class ProjectionEngineTest {
             annualCashFlow = 600_000.0,
             annualExpenses = 600_000.0,
             realReturnRate = 0.05,
-            financialAssets = 300_000.0,
-            liquidAssets = 200_000.0,
             capitalGainsTaxPercent = 0.0
         )
         val engine = ProjectionEngine(params)
@@ -420,8 +417,6 @@ class ProjectionEngineTest {
             annualCashFlow = 600_000.0,
             annualExpenses = 600_000.0,
             realReturnRate = -0.04,
-            financialAssets = 300_000.0,
-            liquidAssets = 200_000.0,
             capitalGainsTaxPercent = 0.0
         )
         val engine = ProjectionEngine(params)
@@ -448,8 +443,6 @@ class ProjectionEngineTest {
             temporaryExpenses = listOf(
                 TemporaryExpense(annualAmount = 120_000.0, durationYears = 10.0)
             ),
-            financialAssets = 300_000.0,
-            liquidAssets = 200_000.0,
             capitalGainsTaxPercent = 0.0
         )
         val engine = ProjectionEngine(params)
@@ -474,8 +467,6 @@ class ProjectionEngineTest {
             realReturnRate = 0.05,
             deferredAnnualExpenseReduction = 150_000.0,
             deferredStartYears = 15.0,
-            financialAssets = 300_000.0,
-            liquidAssets = 200_000.0,
             capitalGainsTaxPercent = 0.0
         )
         val engine = ProjectionEngine(params)
@@ -498,8 +489,6 @@ class ProjectionEngineTest {
             annualCashFlow = 600_000.0,
             annualExpenses = 600_000.0,
             realReturnRate = 0.05,
-            financialAssets = 400_000.0,
-            liquidAssets = 100_000.0,
             capitalGainsTaxPercent = 20.0
         )
         val engine = ProjectionEngine(params)
@@ -524,8 +513,6 @@ class ProjectionEngineTest {
             annualExpenses = 600_000.0,
             realReturnRate = 0.05,
             temporaryExpenses = listOf(TemporaryExpense(120_000.0, 10.0)),
-            financialAssets = 400_000.0,
-            liquidAssets = 100_000.0,
             capitalGainsTaxPercent = 20.0
         )
         val engine = ProjectionEngine(params)
@@ -620,8 +607,6 @@ class ProjectionEngineTest {
             annualCashFlow = 600_000.0,
             annualExpenses = 600_000.0,
             realReturnRate = 0.05,
-            financialAssets = 300_000.0,
-            liquidAssets = 200_000.0,
             capitalGainsTaxPercent = 0.0
         )
         val engine = ProjectionEngine(params)
@@ -680,8 +665,6 @@ class ProjectionEngineTest {
                 annualCashFlow = 0.0,
                 annualExpenses = 1_000_000.0,
                 realReturnRate = 0.03,
-                financialAssets = 100_000.0,
-                liquidAssets = 0.0,
                 capitalGainsTaxPercent = 50.0
             )
         )
@@ -700,9 +683,7 @@ class ProjectionEngineTest {
             startCapital = 100_000.0,
             annualCashFlow = -600_000.0,
             annualExpenses = 800_000.0,
-            realReturnRate = -0.05,
-            financialAssets = 0.0,
-            liquidAssets = 100_000.0
+            realReturnRate = -0.05
         )
         val unreachable = ProjectionEngine(common).findYearsToRetirement()
         assertEquals(FireStatus.UNREACHABLE, unreachable.status)
@@ -734,9 +715,7 @@ class ProjectionEngineTest {
             startCapital = 0.0,
             annualCashFlow = annualCashFlow,
             annualExpenses = annualExpenses,
-            realReturnRate = r,
-            financialAssets = 0.0,
-            liquidAssets = 0.0
+            realReturnRate = r
         ))
         val req0 = proto.requiredCapitalAt(0.0)
         val startCapital = req0 * 0.92
@@ -746,9 +725,7 @@ class ProjectionEngineTest {
             startCapital = startCapital,
             annualCashFlow = annualCashFlow,
             annualExpenses = annualExpenses,
-            realReturnRate = r,
-            financialAssets = startCapital,
-            liquidAssets = 0.0
+            realReturnRate = r
         )
         val engine = ProjectionEngine(params)
         val res = engine.findYearsToRetirement()
@@ -799,14 +776,12 @@ class ProjectionEngineTest {
                 temporaryExpenses = temporaryExpenses,
                 deferredAnnualExpenseReduction = deferredReduction,
                 deferredStartYears = deferredStartYears,
-                financialAssets = 100_000.0,
                 capitalGainsTaxPercent = taxPercent
             ))
             val req0 = proto.requiredCapitalAt(0.0)
             val startCapital = req0 * rng.nextDouble(0.10, 0.99)
-            val finShare = rng.nextDouble(0.0, 1.0)
-            val financialAssets = startCapital * finShare
-            val liquidAssets = startCapital - financialAssets
+            // Keep the remaining seeded profiles unchanged after removing the asset split.
+            rng.nextDouble(0.0, 1.0)
 
             val params = ProjectionParams(
                 currentAge = currentAge,
@@ -818,8 +793,6 @@ class ProjectionEngineTest {
                 temporaryExpenses = temporaryExpenses,
                 deferredAnnualExpenseReduction = deferredReduction,
                 deferredStartYears = deferredStartYears,
-                financialAssets = financialAssets,
-                liquidAssets = liquidAssets,
                 capitalGainsTaxPercent = taxPercent
             )
             val engine = ProjectionEngine(params)
@@ -867,8 +840,6 @@ class ProjectionEngineTest {
                 annualCashFlow = 100_000.0,
                 annualExpenses = 600_000.0,
                 realReturnRate = r,
-                financialAssets = 300_000.0,
-                liquidAssets = 200_000.0,
                 capitalGainsTaxPercent = 13.0
             )
             val engine = ProjectionEngine(params)
@@ -897,8 +868,6 @@ class ProjectionEngineTest {
             annualCashFlow = 600_000.0,
             annualExpenses = 600_000.0,
             realReturnRate = 0.05,
-            financialAssets = 300_000.0,
-            liquidAssets = 200_000.0,
             capitalGainsTaxPercent = 0.0
         )
 
@@ -908,9 +877,7 @@ class ProjectionEngineTest {
             startCapital = 0.0,
             annualCashFlow = -150_000.0,
             annualExpenses = 1_000_000.0,
-            realReturnRate = 0.06,
-            financialAssets = 0.0,
-            liquidAssets = 0.0
+            realReturnRate = 0.06
         ))
         val req0 = protoDeficit.requiredCapitalAt(0.0)
         val deficitStartCapital = req0 * 0.92
@@ -921,8 +888,6 @@ class ProjectionEngineTest {
             annualCashFlow = -150_000.0,
             annualExpenses = 1_000_000.0,
             realReturnRate = 0.06,
-            financialAssets = deficitStartCapital,
-            liquidAssets = 0.0,
             capitalGainsTaxPercent = 0.0
         )
 
