@@ -285,7 +285,7 @@ object AuditorAnalysisGenerator {
         // 5. Коэффициент задолженности
         val debtRatio = amounts.debtRatioAtCurrencyPrecision(metrics.debtRatio)
         val debtPct = debtRatio * 100.0
-        val debtRatioStatus = FinancialMetricEvaluator.getDebtRatioStatus(debtRatio)
+        val debtRatioStatus = FinancialMetricEvaluator.getDebtRatioStatus(debtRatio, amounts.totalAssets, amounts.liabilities)
         val debtRatioAnalysis = when {
             debtRatio == 0.0 -> indicator(
                 id = DEBT_RATIO,
@@ -351,7 +351,8 @@ object AuditorAnalysisGenerator {
                     Locale.ROOT,
                     if (metrics.totalAssets == 0.0 && metrics.netWorth == 0.0) strings.auditNetWorthNoAssets
                     else strings.auditNetWorthBalanced,
-                    Formatters.formatMoney(metrics.netWorth, currency, lang)
+                    Formatters.formatMoney(metrics.netWorth, currency, lang),
+                    strings.formatThreshold(FinancialMetricEvaluator.DEBT_RATIO_POSITIVE_THRESHOLD * 100)
                 )
             )
             AuditIndicatorStatus.NEGATIVE -> indicator(

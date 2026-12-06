@@ -663,7 +663,7 @@ val StringsIt: AppStrings = object : AppStrings {
 
     override val auditNetWorthTitle: String = "Patrimonio netto"
     override val auditNetWorthStrong: String = "✅ Patrimonio netto (Capitale proprio: %1${'$'}s): Saldo fortemente positivo. Il totale delle attività supera ampiamente le passività, offrendo basi solide."
-    override val auditNetWorthBalanced: String = "ℹ️ Patrimonio netto (Capitale proprio: %1${'$'}s): Il patrimonio netto non è negativo, ma le passività superano la metà delle attività totali."
+    override val auditNetWorthBalanced: String = "ℹ️ Patrimonio netto (Capitale proprio: %1${'$'}s): Il patrimonio netto non è negativo, ma le passività superano il %2${'$'}s%% delle attività totali."
     override val auditNetWorthNoAssets: String = "ℹ️ Patrimonio netto (%1${'$'}s): Non risultano attività né passività."
     override val auditNetWorthNegative: String = "🚨 Patrimonio netto (Saldo negativo: %1${'$'}s): Patrimonio netto negativo (insolvenza tecnica). Le passività complessive superano tutte le attività possedute."
 
@@ -744,7 +744,7 @@ val StringsIt: AppStrings = object : AppStrings {
     override val assessmentSummaryStrengthSafetyMonths: String = "la riserva copre adeguatamente le spese"
     override val assessmentSummaryStrengthDebtRatioNoDebt: String = "non esiste alcun debito"
     override val assessmentSummaryStrengthDebtRatioLow: String = "il carico del debito è basso rispetto al patrimonio"
-    override val assessmentSummaryStrengthNetWorth: String = "il patrimonio netto rappresenta almeno la metà del totale attivo"
+    override val assessmentSummaryStrengthNetWorth: (String) -> String = { share -> "il patrimonio netto rappresenta almeno il ${share}% del totale attivo" }
     override val assessmentSummaryStrengthFidelity: String = "il capitale liquido e finanziario raggiunge il riferimento per età"
     override val assessmentSummaryStrengthCfs: String = "il patrimonio netto, immobili inclusi, copre diversi anni di spese"
 

@@ -22,6 +22,80 @@ class CapitalAndAuditConsistencyTest {
     private val today = LocalDate.of(2026, 11, 6)
 
     @Test
+    fun `debt and net worth agree on the green boundary at currency precision`() {
+        val positive = AuditIndicatorStatus.POSITIVE
+        val neutral = AuditIndicatorStatus.NEUTRAL
+        val negative = AuditIndicatorStatus.NEGATIVE
+        data class Case(val assets: Double, val debt: Double, val debtStatus: AuditIndicatorStatus, val netWorthScore: Int)
+
+        for ((currency, unit) in listOf("€" to 0.01, "¥" to 1.0)) {
+            val cases = listOf(
+                Case(100.0, 30.0 - unit, positive, 8),
+                Case(100.0, 30.0, positive, 8),
+                Case(100.0, 30.0 + unit, neutral, 7),
+                Case(100.0, 40.0, neutral, 7),
+                Case(100.0, 50.0, neutral, 6),
+                Case(100.0, 70.0, negative, 6),
+                Case(100.0, 100.0, negative, 5),
+                Case(100.0, 101.0, negative, 0),
+                Case(0.0, 0.0, positive, 5),
+                Case(0.0, 1.0, negative, 0),
+                Case(1e12, 3e11 - unit, positive, 8),
+                Case(1e12, 3e11, positive, 8),
+                Case(1e12, 3e11 + unit, neutral, 7)
+            ) + if (currency == "€") listOf(
+                Case(4.10, 1.23, positive, 8),  // Double: 1.23 / 4.10 > 0.30
+                Case(8.30, 2.49, positive, 8)   // Double: 5.81 / 8.30 < 0.70
+            ) else emptyList()
+
+            for (case in cases) {
+                val input = FinancialInputData.usAverageData().copy(
+                    currencySymbol = currency, liquidAssets = case.assets, financialAssets = 0.0,
+                    propertyAssets = 0.0, liabilities = case.debt
+                )
+                val metrics = FinanceCalculator.calculate(input, today = today)
+                val debtStatus = FinancialMetricEvaluator.getDebtRatioStatus(metrics.debtRatio, metrics.totalAssets, input.liabilities)
+                val capitalStatus = FinancialMetricEvaluator.getNetWorthStatus(metrics.netWorth, metrics.totalAssets)
+                val expectedCapitalStatus = when (case.netWorthScore) {
+                    0 -> negative
+                    in 5..7 -> neutral
+                    else -> positive
+                }
+                val label = "$currency $case"
+                assertEquals(label, case.debtStatus, debtStatus)
+                assertEquals(label, expectedCapitalStatus, capitalStatus)
+                assertEquals(label, case.netWorthScore, metrics.scores.components.scoreOf(FinancialAssessmentId.NET_WORTH))
+                if (metrics.netWorth > 0.0) {
+                    assertEquals(label, debtStatus == positive, capitalStatus == positive)
+                }
+                if (case.debtStatus == positive) {
+                    val expectedDebtScore = if (case.assets == 0.0) 10 else 8
+                    assertEquals(label, expectedDebtScore, metrics.scores.components.scoreOf(FinancialAssessmentId.DEBT_RATIO))
+                }
+                val audit = AuditorAnalysisGenerator.generate(input, metrics, AppLanguage.RU)
+                val items = audit.positive + audit.neutral + audit.negative
+                assertEquals(label, debtStatus, items.single { it.id == "debt_ratio" }.status)
+                assertEquals(label, capitalStatus, items.single { it.id == "net_worth" }.status)
+            }
+        }
+    }
+
+    @Test
+    fun `debt below currency precision keeps the raw ratio and rounded net worth`() {
+        val input = FinancialInputData.usAverageData().copy(
+            currencySymbol = "€", liquidAssets = 100.0, financialAssets = 0.0,
+            propertyAssets = 0.0, liabilities = 30.004
+        )
+        val metrics = FinanceCalculator.calculate(input, today = today)
+        assertEquals(30.004 / 100.0, metrics.debtRatio, 0.0)
+        assertEquals(70.0, metrics.netWorth, 0.0)
+        assertEquals(AuditIndicatorStatus.NEUTRAL,
+            FinancialMetricEvaluator.getDebtRatioStatus(metrics.debtRatio, metrics.totalAssets, input.liabilities))
+        assertEquals(AuditIndicatorStatus.POSITIVE,
+            FinancialMetricEvaluator.getNetWorthStatus(metrics.netWorth, metrics.totalAssets))
+    }
+
+    @Test
     fun `FIRE deducts scenario debt separately from the Fidelity benchmark for 1000 seeded inputs`() {
         val random = Random(20261106)
         val scenarioRandom = Random(20261108)

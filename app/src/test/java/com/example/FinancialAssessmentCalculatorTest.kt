@@ -191,39 +191,39 @@ class FinancialAssessmentCalculatorTest {
         assertEquals(0, FinancialMetricEvaluator.getNetWorthScore(-1.0, 0.0))
 
         assertEquals(6, FinancialMetricEvaluator.getNetWorthScore(24.99, 100.0))
-        assertEquals(7, FinancialMetricEvaluator.getNetWorthScore(25.0, 100.0))
-        assertEquals(7, FinancialMetricEvaluator.getNetWorthScore(49.99, 100.0))
-        assertEquals(8, FinancialMetricEvaluator.getNetWorthScore(50.0, 100.0))
-        assertEquals(8, FinancialMetricEvaluator.getNetWorthScore(69.99, 100.0))
-        assertEquals(9, FinancialMetricEvaluator.getNetWorthScore(70.0, 100.0))
+        assertEquals(6, FinancialMetricEvaluator.getNetWorthScore(25.0, 100.0))
+        assertEquals(6, FinancialMetricEvaluator.getNetWorthScore(49.99, 100.0))
+        assertEquals(6, FinancialMetricEvaluator.getNetWorthScore(50.0, 100.0))
+        assertEquals(7, FinancialMetricEvaluator.getNetWorthScore(69.99, 100.0))
+        assertEquals(8, FinancialMetricEvaluator.getNetWorthScore(70.0, 100.0))
         assertEquals(9, FinancialMetricEvaluator.getNetWorthScore(89.99, 100.0))
-        assertEquals(10, FinancialMetricEvaluator.getNetWorthScore(90.0, 100.0))
+        assertEquals(9, FinancialMetricEvaluator.getNetWorthScore(90.0, 100.0))
         assertEquals(10, FinancialMetricEvaluator.getNetWorthScore(100.0, 100.0))
         assertEquals(10, FinancialMetricEvaluator.getNetWorthScore(Double.MAX_VALUE, Double.MAX_VALUE))
 
-        // Точные соседние значения доли активов.
-        assertEquals(6, FinancialMetricEvaluator.getNetWorthScore(Math.nextDown(0.25), 1.0))
-        assertEquals(7, FinancialMetricEvaluator.getNetWorthScore(0.25, 1.0))
-        assertEquals(7, FinancialMetricEvaluator.getNetWorthScore(Math.nextUp(0.25), 1.0))
-        assertEquals(7, FinancialMetricEvaluator.getNetWorthScore(Math.nextDown(0.5), 1.0))
-        assertEquals(8, FinancialMetricEvaluator.getNetWorthScore(0.5, 1.0))
-        assertEquals(8, FinancialMetricEvaluator.getNetWorthScore(Math.nextUp(0.5), 1.0))
-        assertEquals(8, FinancialMetricEvaluator.getNetWorthScore(Math.nextDown(0.7), 1.0))
-        assertEquals(9, FinancialMetricEvaluator.getNetWorthScore(0.7, 1.0))
-        assertEquals(9, FinancialMetricEvaluator.getNetWorthScore(Math.nextUp(0.7), 1.0))
-        assertEquals(9, FinancialMetricEvaluator.getNetWorthScore(Math.nextDown(0.9), 1.0))
-        assertEquals(10, FinancialMetricEvaluator.getNetWorthScore(0.9, 1.0))
-        assertEquals(10, FinancialMetricEvaluator.getNetWorthScore(Math.nextUp(0.9), 1.0))
+        for ((threshold, score) in listOf(0.55 to 7, 0.70 to 8, 0.85 to 9, 0.95 to 10)) {
+            assertEquals("below $threshold", score - 1, FinancialMetricEvaluator.getNetWorthScore(Math.nextDown(threshold), 1.0))
+            assertEquals("at $threshold", score, FinancialMetricEvaluator.getNetWorthScore(threshold, 1.0))
+            assertEquals("above $threshold", score, FinancialMetricEvaluator.getNetWorthScore(Math.nextUp(threshold), 1.0))
+        }
+
+        // Пороговые денежные суммы, доля которых при делении Double получается ниже порога.
+        assertEquals(7, FinancialMetricEvaluator.getNetWorthScore(0.11, 0.20))
+        assertEquals(9, FinancialMetricEvaluator.getNetWorthScore(4.59, 5.40))
+        assertEquals(10, FinancialMetricEvaluator.getNetWorthScore(2.09, 2.20))
 
         assertNull(FinancialMetricEvaluator.getNetWorthScore(1.0, 0.0))
         assertNull(FinancialMetricEvaluator.getNetWorthScore(1.0, -1.0))
         assertNull(FinancialMetricEvaluator.getNetWorthScore(1.0, Double.NaN))
+        assertNull(FinancialMetricEvaluator.getNetWorthScore(1.0, Double.POSITIVE_INFINITY))
+        assertNull(FinancialMetricEvaluator.getNetWorthScore(1.0, Double.NEGATIVE_INFINITY))
         assertNull(FinancialMetricEvaluator.getNetWorthScore(Double.NaN, 100.0))
         assertNull(FinancialMetricEvaluator.getNetWorthScore(Double.POSITIVE_INFINITY, 100.0))
 
         // Для отрицательного и нулевого капитала достаточно знака.
         assertEquals(0, FinancialMetricEvaluator.getNetWorthScore(-1.0, Double.NaN))
         assertEquals(5, FinancialMetricEvaluator.getNetWorthScore(0.0, Double.NaN))
+        assertNull(assess(input(netWorth = 1.0, totalAssets = 0.0)).scoreOf(FinancialAssessmentId.NET_WORTH))
     }
 
     @Test
@@ -308,7 +308,7 @@ class FinancialAssessmentCalculatorTest {
         assertNull(result.scoreOf(FinancialAssessmentId.CFS))
         assertEquals(10, result.scoreOf(FinancialAssessmentId.CASH_FLOW))
         assertEquals(10, result.scoreOf(FinancialAssessmentId.SAVINGS_RATE))
-        assertEquals(10, result.scoreOf(FinancialAssessmentId.NET_WORTH))
+        assertEquals(9, result.scoreOf(FinancialAssessmentId.NET_WORTH))
     }
 
     @Test
@@ -604,12 +604,13 @@ class FinancialAssessmentCalculatorTest {
         assertNull(scores.components.scoreOf(FinancialAssessmentId.SAFETY_MONTHS))
         assertNull(scores.components.scoreOf(FinancialAssessmentId.CFS))
         assertEquals(50, scores.coveragePercent)
-        assertEquals(6.0, scores.totalScore!!, 0.0)
+        // Доля капитала около 46% даёт 6 баллов, вклад группы долга уменьшается на 0,05.
+        assertEquals(5.9, scores.totalScore!!, 0.0)
 
         for (input in listOf(source.copy(monthlyExpenses = 0.5), source.copy(currencySymbol = "€"))) {
             val available = FinanceCalculator.calculate(input, today = fixedToday).scores
             assertEquals(100, available.coveragePercent)
-            assertEquals(8.8, available.totalScore!!, 0.0)
+            assertEquals(8.7, available.totalScore!!, 0.0)
         }
     }
 }

@@ -53,11 +53,14 @@ class AuditorAnalysisTest {
         val defaults = FinancialInputData.usAverageData()
         val base = defaults.copy(liquidAssets = 100.0, financialAssets = 0.0, propertyAssets = 0.0)
         val cases = listOf(
-            base.copy(liabilities = 40.0) to AuditIndicatorStatus.POSITIVE,
-            base.copy(liabilities = 50.0) to AuditIndicatorStatus.POSITIVE,
+            base.copy(liabilities = 30.0) to AuditIndicatorStatus.POSITIVE,
+            base.copy(liabilities = 40.0) to AuditIndicatorStatus.NEUTRAL,
+            base.copy(liabilities = 50.0) to AuditIndicatorStatus.NEUTRAL,
+            base.copy(liabilities = 70.0) to AuditIndicatorStatus.NEUTRAL,
             defaults to AuditIndicatorStatus.NEUTRAL,
             base.copy(liabilities = 100.0) to AuditIndicatorStatus.NEUTRAL,
-            base.copy(liabilities = 101.0) to AuditIndicatorStatus.NEGATIVE
+            base.copy(liabilities = 101.0) to AuditIndicatorStatus.NEGATIVE,
+            base.copy(liquidAssets = 0.0, liabilities = 0.0) to AuditIndicatorStatus.NEUTRAL
         )
 
         for ((input, expectedStatus) in cases) {
@@ -76,13 +79,14 @@ class AuditorAnalysisTest {
                 assertEquals("$input $lang", screenStatus, item.status)
                 val template = when (expectedStatus) {
                     AuditIndicatorStatus.POSITIVE -> strings.auditNetWorthStrong
-                    AuditIndicatorStatus.NEUTRAL -> strings.auditNetWorthBalanced
+                    AuditIndicatorStatus.NEUTRAL -> if (metrics.totalAssets == 0.0) strings.auditNetWorthNoAssets else strings.auditNetWorthBalanced
                     AuditIndicatorStatus.NEGATIVE -> strings.auditNetWorthNegative
                 }
                 assertEquals(
-                    String.format(java.util.Locale.ROOT, template, Formatters.formatMoney(metrics.netWorth, input.currencySymbol, lang)),
+                    String.format(java.util.Locale.ROOT, template, Formatters.formatMoney(metrics.netWorth, input.currencySymbol, lang), "30"),
                     item.text
                 )
+                assertTrue(opinion.toFormattedShareText(input, metrics, lang).contains(item.text))
             }
         }
     }

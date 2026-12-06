@@ -629,7 +629,7 @@ class FinancialAssessmentSummaryGeneratorTest {
 
         assertEquals(listOf(FinancialAssessmentId.DEBT_RATIO), generated.strengths.map { it.id })
         assertEquals("задолженность отсутствует", generated.strengths.single().text)
-        assertFalse(generated.text.contains("не менее половины активов"))
+        assertFalse(generated.text.contains("не менее 70% активов"))
         assertFalse(generated.strengths.any { it.id == FinancialAssessmentId.NET_WORTH })
     }
 

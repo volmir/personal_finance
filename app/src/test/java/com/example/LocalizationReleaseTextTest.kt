@@ -4,6 +4,9 @@ import com.example.data.model.FinancialInputData
 import com.example.data.model.FireStatus
 import com.example.domain.AuditorAnalysisGenerator
 import com.example.domain.FinanceCalculator
+import com.example.domain.FinancialAssessmentCalculator
+import com.example.domain.FinancialAssessmentInput
+import com.example.domain.FinancialAssessmentSummaryGenerator
 import com.example.domain.FinancialMetricEvaluator
 import com.example.util.Formatters
 import com.example.util.localization.AppLanguage
@@ -220,26 +223,26 @@ class LocalizationReleaseTextTest {
     @Test
     fun balancedNetWorthTextDescribesBalanceEvenAtZero() {
         val balances = mapOf(
-            AppLanguage.RU to "Чистый капитал неотрицателен, но обязательства составляют более половины активов.",
-            AppLanguage.EN to "Net worth is not negative, but liabilities exceed half of total assets.",
-            AppLanguage.DE to "Das Reinvermögen ist nicht negativ, aber die Verbindlichkeiten machen mehr als die Hälfte des Gesamtvermögens aus.",
-            AppLanguage.FR to "La valeur nette n'est pas négative, mais les passifs représentent plus de la moitié du total des actifs.",
-            AppLanguage.IT to "Il patrimonio netto non è negativo, ma le passività superano la metà delle attività totali.",
-            AppLanguage.ES to "El patrimonio neto no es negativo, pero las deudas superan la mitad del total de activos."
+            AppLanguage.RU to "Чистый капитал неотрицателен, но обязательства составляют более 30% активов.",
+            AppLanguage.EN to "Net worth is not negative, but liabilities exceed 30% of total assets.",
+            AppLanguage.DE to "Das Reinvermögen ist nicht negativ, aber die Verbindlichkeiten machen mehr als 30\u00a0% des Gesamtvermögens aus.",
+            AppLanguage.FR to "La valeur nette n'est pas négative, mais les passifs représentent plus de 30\u00a0% du total des actifs.",
+            AppLanguage.IT to "Il patrimonio netto non è negativo, ma le passività superano il 30% delle attività totali.",
+            AppLanguage.ES to "El patrimonio neto no es negativo, pero las deudas superan el 30\u00a0% del total de activos."
         )
         for ((lang, balance) in balances) {
             // netWorth == 0 (assets = liabilities = 1_000.0)
             val inputZero = FinancialInputData.usAverageData().copy(liquidAssets = 1_000.0, financialAssets = 0.0, propertyAssets = 0.0, liabilities = 1_000.0)
             val metricsZero = FinanceCalculator.calculate(inputZero, today = today)
             val itemZero = AuditorAnalysisGenerator.generate(inputZero, metricsZero, lang).neutral.single { it.id == "net_worth" }
-            assertEquals(String.format(Locale.ROOT, getAppStrings(lang).auditNetWorthBalanced, Formatters.formatMoney(0.0, inputZero.currencySymbol, lang)), itemZero.text)
+            assertEquals(String.format(Locale.ROOT, getAppStrings(lang).auditNetWorthBalanced, Formatters.formatMoney(0.0, inputZero.currencySymbol, lang), "30"), itemZero.text)
             assertTrue("$lang: ${itemZero.text}", itemZero.text.endsWith(balance))
 
             // netWorth = 10% of assets (assets = 1_000.0, liabilities = 900.0 -> netWorth = 100.0)
             val inputTenPercent = FinancialInputData.usAverageData().copy(liquidAssets = 1_000.0, financialAssets = 0.0, propertyAssets = 0.0, liabilities = 900.0)
             val metricsTenPercent = FinanceCalculator.calculate(inputTenPercent, today = today)
             val itemTenPercent = AuditorAnalysisGenerator.generate(inputTenPercent, metricsTenPercent, lang).neutral.single { it.id == "net_worth" }
-            assertEquals(String.format(Locale.ROOT, getAppStrings(lang).auditNetWorthBalanced, Formatters.formatMoney(100.0, inputTenPercent.currencySymbol, lang)), itemTenPercent.text)
+            assertEquals(String.format(Locale.ROOT, getAppStrings(lang).auditNetWorthBalanced, Formatters.formatMoney(100.0, inputTenPercent.currencySymbol, lang), "30"), itemTenPercent.text)
             assertTrue("$lang: ${itemTenPercent.text}", itemTenPercent.text.endsWith(balance))
 
             val inputNoAssets = inputZero.copy(liquidAssets = 0.0, liabilities = 0.0)
@@ -251,6 +254,36 @@ class LocalizationReleaseTextTest {
             assertEquals(5, itemNoAssets.component.score)
             assertEquals(String.format(Locale.ROOT, strings.auditNetWorthNoAssets, zeroAmount), itemNoAssets.text)
             assertFalse(itemNoAssets.text.contains(balance))
+        }
+    }
+
+    @Test
+    fun netWorthStrengthStartsAtSeventyPercentInTheSummaryAndExports() {
+        val strengths = mapOf(
+            AppLanguage.RU to "чистый капитал составляет не менее 70% активов",
+            AppLanguage.EN to "net worth is at least 70% of total assets",
+            AppLanguage.DE to "das Reinvermögen beträgt mindestens 70\u00a0% des Gesamtvermögens",
+            AppLanguage.FR to "le patrimoine net représente au moins 70\u00a0% de l'actif total",
+            AppLanguage.IT to "il patrimonio netto rappresenta almeno il 70% del totale attivo",
+            AppLanguage.ES to "el patrimonio neto representa al menos el 70\u00a0% de los activos totales"
+        )
+        val base = FinancialInputData.usAverageData().copy(
+            currencySymbol = "€", monthlyIncome = 0.0, monthlyExpenses = 0.0, liquidAssets = 0.0,
+            financialAssets = 0.0, propertyAssets = 100.0, liabilities = 30.0
+        )
+        for ((debt, expectedStrength) in listOf(30.0 to true, 30.01 to false)) {
+            val input = base.copy(liabilities = debt)
+            // С недоступным коэффициентом долга вывод по группе использует чистый капитал.
+            val calculated = FinanceCalculator.calculate(input, today = today).copy(debtRatio = Double.NaN)
+            val metrics = calculated.copy(scores = FinancialAssessmentCalculator.assess(FinancialAssessmentInput.from(input, calculated)))
+            for ((lang, strength) in strengths) {
+                val summary = FinancialAssessmentSummaryGenerator.generate(metrics.scores, input, metrics, lang)
+                val audit = AuditorAnalysisGenerator.generate(input, metrics, lang)
+                assertEquals("$lang $debt summary", expectedStrength, strength in summary.text)
+                assertEquals("$lang $debt audit export", expectedStrength, strength in audit.toFormattedShareText(input, metrics, lang))
+                assertEquals("$lang $debt score report", expectedStrength, strength in AuditorAnalysisGenerator.generateScoreReport(input, metrics, lang))
+                assertEquals("$lang $debt full export", expectedStrength, strength in AuditorAnalysisGenerator.generateExportSummary(input, metrics, lang))
+            }
         }
     }
 

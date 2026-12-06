@@ -24,11 +24,14 @@ import org.junit.Test
 class FinancialMetricEvaluatorTest {
 
     @Test
-    fun `net worth status and color use asset share with inclusive fifty percent boundary`() {
+    fun `net worth status and color use asset share with inclusive seventy percent boundary`() {
         data class Case(val netWorth: Double, val assets: Double, val status: AuditIndicatorStatus)
         val cases = listOf(
-            Case(60.0, 100.0, AuditIndicatorStatus.POSITIVE),
-            Case(50.0, 100.0, AuditIndicatorStatus.POSITIVE),
+            Case(69.99, 100.0, AuditIndicatorStatus.NEUTRAL),
+            Case(70.0, 100.0, AuditIndicatorStatus.POSITIVE),
+            Case(70.01, 100.0, AuditIndicatorStatus.POSITIVE),
+            Case(60.0, 100.0, AuditIndicatorStatus.NEUTRAL),
+            Case(50.0, 100.0, AuditIndicatorStatus.NEUTRAL),
             Case(155_000.0, 335_000.0, AuditIndicatorStatus.NEUTRAL),
             Case(0.0, 100.0, AuditIndicatorStatus.NEUTRAL),
             Case(-1.0, 100.0, AuditIndicatorStatus.NEGATIVE),

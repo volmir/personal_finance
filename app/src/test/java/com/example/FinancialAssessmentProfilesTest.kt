@@ -238,9 +238,9 @@ class FinancialAssessmentProfilesTest {
                 cfs = 2.261904761904762
             ),
             expected = ExpectedAssessment(
-                scores = listOf(9, 8, 10, 10, 4, 7, 3, 6, 10),
-                groups = listOf(8.2, 10.0, 5.0, 180.0 / 35.0),
-                rawScore = 7.1,
+                scores = listOf(9, 8, 10, 10, 4, 6, 3, 6, 10),
+                groups = listOf(8.2, 10.0, 70.0 / 15.0, 180.0 / 35.0),
+                rawScore = 7.05,
                 totalScore = 7.1,
                 coverage = 100,
                 status = AuditIndicatorStatus.POSITIVE
@@ -495,10 +495,10 @@ class FinancialAssessmentProfilesTest {
                 cfs = 2.261904761904762
             ),
             expected = ExpectedAssessment(
-                scores = listOf(9, 8, 7, 7, 4, 7, 3, 6, 10),
-                groups = listOf(8.2, 7.0, 5.0, 180.0 / 35.0),
-                rawScore = 6.35,
-                totalScore = 6.4,
+                scores = listOf(9, 8, 7, 7, 4, 6, 3, 6, 10),
+                groups = listOf(8.2, 7.0, 70.0 / 15.0, 180.0 / 35.0),
+                rawScore = 6.30,
+                totalScore = 6.3,
                 coverage = 100,
                 status = AuditIndicatorStatus.NEUTRAL
             ),
@@ -672,7 +672,7 @@ class FinancialAssessmentProfilesTest {
         assertEquals(10.0, requireNotNull(includedResult[FinancialAssessmentGroup.RESERVE].score), 1e-12)
         assertEquals(7.0, requireNotNull(liquidOnlyResult[FinancialAssessmentGroup.RESERVE].score), 1e-12)
         assertEquals(7.1, requireNotNull(includedResult.totalScore), 0.0)
-        assertEquals(6.4, requireNotNull(liquidOnlyResult.totalScore), 0.0)
+        assertEquals(6.3, requireNotNull(liquidOnlyResult.totalScore), 0.0)
         assertEquals(
             includedResult[FinancialAssessmentGroup.BUDGET],
             liquidOnlyResult[FinancialAssessmentGroup.BUDGET]

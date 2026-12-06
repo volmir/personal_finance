@@ -663,7 +663,7 @@ val StringsFr: AppStrings = object : AppStrings {
 
     override val auditNetWorthTitle: String = "Valeur nette"
     override val auditNetWorthStrong: String = "✅ Valeur nette (Capitaux propres : %1${'$'}s) : Bilan très positif. Le patrimoine global excède nettement le passif, offrant des bases solides."
-    override val auditNetWorthBalanced: String = "ℹ️ Valeur nette (Capitaux propres : %1${'$'}s) : La valeur nette n'est pas négative, mais les passifs représentent plus de la moitié du total des actifs."
+    override val auditNetWorthBalanced: String = "ℹ️ Valeur nette (Capitaux propres : %1${'$'}s) : La valeur nette n'est pas négative, mais les passifs représentent plus de %2${'$'}s %% du total des actifs."
     override val auditNetWorthNoAssets: String = "ℹ️ Valeur nette (%1${'$'}s) : Aucun actif ni passif n’est déclaré."
     override val auditNetWorthNegative: String = "🚨 Valeur nette (Solde négatif : %1${'$'}s) : Valeur nette négative (situation de déficit). L'ensemble des dettes excède les biens possédés."
 
@@ -744,7 +744,7 @@ val StringsFr: AppStrings = object : AppStrings {
     override val assessmentSummaryStrengthSafetyMonths: String = "la réserve couvre suffisamment les dépenses"
     override val assessmentSummaryStrengthDebtRatioNoDebt: String = "aucune dette n'est présente"
     override val assessmentSummaryStrengthDebtRatioLow: String = "la charge de la dette est faible par rapport au patrimoine"
-    override val assessmentSummaryStrengthNetWorth: String = "le patrimoine net représente au moins la moitié de l'actif total"
+    override val assessmentSummaryStrengthNetWorth: (String) -> String = { share -> "le patrimoine net représente au moins ${share} % de l'actif total" }
     override val assessmentSummaryStrengthFidelity: String = "le capital liquide et financier atteint le repère d'âge"
     override val assessmentSummaryStrengthCfs: String = "le patrimoine net, immobilier inclus, couvre plusieurs années de dépenses"
 

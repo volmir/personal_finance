@@ -282,7 +282,7 @@ fun MetricsScreen(
         if (selectedCategory == MetricFilterCategory.ALL || selectedCategory == MetricFilterCategory.CAPITAL_RISKS) {
             item(key = "debt_ratio") {
                 val debtRatio = amounts.debtRatioAtCurrencyPrecision(metrics.debtRatio)
-                val debtStatus = FinancialMetricEvaluator.getDebtRatioStatus(debtRatio)
+                val debtStatus = FinancialMetricEvaluator.getDebtRatioStatus(debtRatio, amounts.totalAssets, amounts.liabilities)
                 MetricCard(
                     title = strings.metricDebtRatioTitle,
                     expanded = "debt_ratio" in expandedMetrics,

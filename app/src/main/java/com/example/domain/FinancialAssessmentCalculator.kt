@@ -171,7 +171,7 @@ object FinancialAssessmentCalculator {
         val debtRatio = amounts.debtRatioAtCurrencyPrecision(input.debtRatio)
         val debtRatioScore = when {
             debtRatio.isNaN() || debtRatio < 0.0 -> null
-            else -> FinancialMetricEvaluator.getDebtRatioScore(debtRatio)
+            else -> FinancialMetricEvaluator.getDebtRatioScore(debtRatio, amounts.totalAssets, amounts.liabilities)
         }
 
         val netWorthScore = FinancialMetricEvaluator.getNetWorthScore(

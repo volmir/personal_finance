@@ -663,7 +663,7 @@ val StringsDe: AppStrings = object : AppStrings {
 
     override val auditNetWorthTitle: String = "Reinvermögen"
     override val auditNetWorthStrong: String = "✅ Reinvermögen (Eigenkapital: %1${'$'}s): Starker positiver Saldo. Gesamtvermögen übersteigt Verbindlichkeiten deutlich und bietet ein solides Fundament."
-    override val auditNetWorthBalanced: String = "ℹ️ Reinvermögen (Eigenkapital: %1${'$'}s): Das Reinvermögen ist nicht negativ, aber die Verbindlichkeiten machen mehr als die Hälfte des Gesamtvermögens aus."
+    override val auditNetWorthBalanced: String = "ℹ️ Reinvermögen (Eigenkapital: %1${'$'}s): Das Reinvermögen ist nicht negativ, aber die Verbindlichkeiten machen mehr als %2${'$'}s %% des Gesamtvermögens aus."
     override val auditNetWorthNoAssets: String = "ℹ️ Reinvermögen (%1${'$'}s): Es sind weder Vermögen noch Verbindlichkeiten erfasst."
     override val auditNetWorthNegative: String = "🚨 Reinvermögen (Negativer Saldo: %1${'$'}s): Negatives Reinvermögen. Gesamtverbindlichkeiten übersteigen alle vorhandenen Vermögenswerte."
 
@@ -744,7 +744,7 @@ val StringsDe: AppStrings = object : AppStrings {
     override val assessmentSummaryStrengthSafetyMonths: String = "die Rücklage deckt die Ausgaben ausreichend ab"
     override val assessmentSummaryStrengthDebtRatioNoDebt: String = "es bestehen keine Schulden"
     override val assessmentSummaryStrengthDebtRatioLow: String = "die Schuldenlast ist im Verhältnis zum Vermögen niedrig"
-    override val assessmentSummaryStrengthNetWorth: String = "das Reinvermögen beträgt mindestens die Hälfte des Gesamtvermögens"
+    override val assessmentSummaryStrengthNetWorth: (String) -> String = { share -> "das Reinvermögen beträgt mindestens ${share} % des Gesamtvermögens" }
     override val assessmentSummaryStrengthFidelity: String = "das liquide und finanzielle Kapital erreicht den Altersrichtwert"
     override val assessmentSummaryStrengthCfs: String = "das Reinvermögen einschließlich Immobilien deckt mehrere Jahresausgaben ab"
 

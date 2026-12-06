@@ -600,7 +600,7 @@ interface AppStrings {
     val assessmentSummaryStrengthSafetyMonths: String
     val assessmentSummaryStrengthDebtRatioNoDebt: String
     val assessmentSummaryStrengthDebtRatioLow: String
-    val assessmentSummaryStrengthNetWorth: String
+    val assessmentSummaryStrengthNetWorth: (String) -> String
     val assessmentSummaryStrengthFidelity: String
     val assessmentSummaryStrengthCfs: String
 

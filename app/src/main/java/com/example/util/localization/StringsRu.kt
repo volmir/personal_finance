@@ -666,7 +666,7 @@ val StringsRu: AppStrings = object : AppStrings {
 
     override val auditNetWorthTitle: String = "Чистый капитал"
     override val auditNetWorthStrong: String = "✅ Чистый капитал (Собственные средства: %1${'$'}s): Положительный чистый баланс. Ваши совокупные активы уверенно превышают финансовые обязательства, формируя прочный финансовый фундамент."
-    override val auditNetWorthBalanced: String = "ℹ️ Чистый капитал (Собственные средства: %1${'$'}s): Чистый капитал неотрицателен, но обязательства составляют более половины активов."
+    override val auditNetWorthBalanced: String = "ℹ️ Чистый капитал (Собственные средства: %1${'$'}s): Чистый капитал неотрицателен, но обязательства составляют более %2${'$'}s%% активов."
     override val auditNetWorthNoAssets: String = "ℹ️ Чистый капитал (%1${'$'}s): Активы и обязательства отсутствуют."
     override val auditNetWorthNegative: String = "🚨 Чистый капитал (Отрицательный баланс: %1${'$'}s): Отрицательный чистый капитал (техническая неплатежеспособность). Обязательства превышают стоимость всего имеющегося имущества."
 
@@ -747,7 +747,7 @@ val StringsRu: AppStrings = object : AppStrings {
     override val assessmentSummaryStrengthSafetyMonths: String = "резервного фонда достаточно для покрытия расходов"
     override val assessmentSummaryStrengthDebtRatioNoDebt: String = "задолженность отсутствует"
     override val assessmentSummaryStrengthDebtRatioLow: String = "долговая нагрузка низкая относительно активов"
-    override val assessmentSummaryStrengthNetWorth: String = "чистый капитал составляет не менее половины активов"
+    override val assessmentSummaryStrengthNetWorth: (String) -> String = { share -> "чистый капитал составляет не менее ${share}% активов" }
     override val assessmentSummaryStrengthFidelity: String = "ликвидный и финансовый капитал достигает возрастного ориентира"
     override val assessmentSummaryStrengthCfs: String = "чистый капитал, включая имущество, покрывает несколько лет расходов"
 

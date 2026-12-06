@@ -46,7 +46,7 @@ Personal Finance & FIRE Audit — offline Android app (Kotlin, Jetpack Compose, 
 - CFS (Коэффициент финансовой свободы) is separate from Fidelity. CFS uses net worth **including property**; texts must say so and that readiness to live on capital income is judged on the FIRE tab.
 - Fidelity benchmark compares liquid + financial assets minus debts not covered by property: `max(0, liabilities - property)`. Multiplier interpolation between benchmark ages stays; 0.5x up to age 25.
 - FIRE rules, including its distinct starting position, tax estimate, scenarios, dynamics, search contract and trajectory, are specified in [the FIRE model methodology](docs/fire-model-methodology.md). FIRE is not required to equal Fidelity; Fidelity retains its existing formula.
-- Net worth status rule (`>= 50% of assets` is positive) lives in `FinancialMetricEvaluator` and is used on Input, Metrics and Audit.
+- Net worth status rule (`>= 70% of positive assets` is positive, matching debt `<= 30%`) lives in `FinancialMetricEvaluator` and is used on Input, Metrics and Audit.
 - Комплексная оценка в рабочей 1.0.3 использует девять показателей: восемь с весами в четырёх группах и реальную доходность как отдельный параметр прогноза. Доступность, нормализация, покрытие, cap, статусы и три экспорта закреплены в [методике финансовой оценки](docs/financial-assessment-methodology.md). Опубликованная v1.0.2 использует прежнюю методику. В FA-* не менять остальные frozen decisions из этого раздела.
 - Yen (¥) amounts are shown and entered as whole numbers.
 - Simulation badge in the FIRE hero card sits to the right of "До пенсии осталось", only while simulating.

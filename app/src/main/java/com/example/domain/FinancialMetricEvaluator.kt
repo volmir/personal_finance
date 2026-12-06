@@ -2,6 +2,8 @@ package com.example.domain
 
 import com.example.domain.model.AuditIndicatorStatus
 import com.example.util.localization.AppLanguage
+import java.math.BigDecimal
+import kotlin.math.abs
 
 /**
  * Единый источник истины (Single Source of Truth) для расчета показателей
@@ -121,18 +123,26 @@ object FinancialMetricEvaluator {
     const val DEBT_RATIO_TIER_HIGH = 0.80
     const val DEBT_RATIO_TIER_CRITICAL = 1.0
 
-    fun getDebtRatioStatus(debtRatio: Double): AuditIndicatorStatus = when {
+    fun getDebtRatioStatus(
+        debtRatio: Double,
+        totalAssets: Double = Double.NaN,
+        liabilities: Double = Double.NaN
+    ): AuditIndicatorStatus = when {
         debtRatio.isInfinite() -> AuditIndicatorStatus.NEGATIVE
-        debtRatio <= DEBT_RATIO_POSITIVE_THRESHOLD -> AuditIndicatorStatus.POSITIVE
+        isDebtRatioPositive(debtRatio, totalAssets, liabilities) -> AuditIndicatorStatus.POSITIVE
         debtRatio <= DEBT_RATIO_NEUTRAL_THRESHOLD -> AuditIndicatorStatus.NEUTRAL
         else -> AuditIndicatorStatus.NEGATIVE
     }
 
-    fun getDebtRatioScore(debtRatio: Double): Int = when {
+    fun getDebtRatioScore(
+        debtRatio: Double,
+        totalAssets: Double = Double.NaN,
+        liabilities: Double = Double.NaN
+    ): Int = when {
         debtRatio.isInfinite() -> 0
         debtRatio <= DEBT_RATIO_TIER_EXCELLENT -> 10
         debtRatio <= DEBT_RATIO_TIER_VERY_GOOD -> 9
-        debtRatio <= DEBT_RATIO_POSITIVE_THRESHOLD -> 8
+        isDebtRatioPositive(debtRatio, totalAssets, liabilities) -> 8
         debtRatio <= DEBT_RATIO_TIER_MODERATE -> 7
         debtRatio <= DEBT_RATIO_NEUTRAL_THRESHOLD -> 6
         debtRatio <= DEBT_RATIO_TIER_HIGH -> 4
@@ -140,23 +150,36 @@ object FinancialMetricEvaluator {
         else -> 0
     }
 
+    private fun isDebtRatioPositive(debtRatio: Double, totalAssets: Double, liabilities: Double): Boolean {
+        val threshold = DEBT_RATIO_POSITIVE_THRESHOLD
+        // Уточняем только результат деления исходных сумм около границы 30%.
+        if (abs(debtRatio - threshold) <= 2 * Math.ulp(threshold) &&
+            totalAssets.isFinite() && totalAssets > 0.0 && liabilities.isFinite() &&
+            liabilities / totalAssets == debtRatio
+        ) {
+            return compareAssetShare(liabilities, totalAssets, threshold) <= 0
+        }
+        return debtRatio <= threshold
+    }
+
     // =========================================================================
     // 6. Чистый капитал (Net Worth)
-    // > 0 и не менее 50% активов (либо активы == 0): позитивный
-    // == 0 или положительный, но менее 50% активов: нейтральный
+    // > 0 и не менее 70% активов (либо активы == 0): позитивный
+    // == 0 или положительный, но менее 70% активов: нейтральный
     // < 0: негативный
     // =========================================================================
 
-    const val NET_WORTH_POSITIVE_SHARE_THRESHOLD = 0.5
+    const val NET_WORTH_POSITIVE_SHARE_THRESHOLD = 0.7
     const val NET_WORTH_SCORE_ZERO_THRESHOLD = 0.0
-    const val NET_WORTH_SCORE_SHARE_LOW = 0.25
-    const val NET_WORTH_SCORE_SHARE_HIGH = 0.7
-    const val NET_WORTH_SCORE_SHARE_EXCELLENT = 0.9
+    const val NET_WORTH_SCORE_SHARE_MODERATE = 0.55
+    const val NET_WORTH_SCORE_SHARE_VERY_GOOD = 0.85
+    const val NET_WORTH_SCORE_SHARE_EXCELLENT = 0.95
 
+    /** Положительный статус от 70% активов соответствует долгу не выше 30%. */
     fun getNetWorthStatus(netWorth: Double, totalAssets: Double): AuditIndicatorStatus = when {
         netWorth < 0.0 -> AuditIndicatorStatus.NEGATIVE
         netWorth == 0.0 -> AuditIndicatorStatus.NEUTRAL
-        netWorth > 0.0 && (totalAssets == 0.0 || netWorth / totalAssets >= NET_WORTH_POSITIVE_SHARE_THRESHOLD) ->
+        netWorth > 0.0 && (totalAssets == 0.0 || hasNetWorthShareAtLeast(netWorth, totalAssets, NET_WORTH_POSITIVE_SHARE_THRESHOLD)) ->
             AuditIndicatorStatus.POSITIVE
         else -> AuditIndicatorStatus.NEUTRAL
     }
@@ -164,23 +187,33 @@ object FinancialMetricEvaluator {
     /**
      * Балл чистого капитала:
      * < 0 — 0, == 0 — 5, положительный — по доле в активах:
-     * < 0.25 — 6, [0.25, 0.5) — 7, [0.5, 0.7) — 8, [0.7, 0.9) — 9, >= 0.9 — 10.
-     * Положительный капитал при неположительных активах неконсистентен и не оценивается.
+     * < 0.55 — 6, [0.55, 0.70) — 7, [0.70, 0.85) — 8, [0.85, 0.95) — 9, >= 0.95 — 10.
+     * Положительный капитал при неположительных или неконечных активах не оценивается.
      */
     fun getNetWorthScore(netWorth: Double, totalAssets: Double): Int? {
         if (!netWorth.isFinite()) return null
         if (netWorth < NET_WORTH_SCORE_ZERO_THRESHOLD) return 0
         if (netWorth == NET_WORTH_SCORE_ZERO_THRESHOLD) return 5
         if (!totalAssets.isFinite() || totalAssets <= 0.0) return null
-        val share = netWorth / totalAssets
         return when {
-            share < NET_WORTH_SCORE_SHARE_LOW -> 6
-            share < NET_WORTH_POSITIVE_SHARE_THRESHOLD -> 7
-            share < NET_WORTH_SCORE_SHARE_HIGH -> 8
-            share < NET_WORTH_SCORE_SHARE_EXCELLENT -> 9
-            else -> 10
+            hasNetWorthShareAtLeast(netWorth, totalAssets, NET_WORTH_SCORE_SHARE_EXCELLENT) -> 10
+            hasNetWorthShareAtLeast(netWorth, totalAssets, NET_WORTH_SCORE_SHARE_VERY_GOOD) -> 9
+            hasNetWorthShareAtLeast(netWorth, totalAssets, NET_WORTH_POSITIVE_SHARE_THRESHOLD) -> 8
+            hasNetWorthShareAtLeast(netWorth, totalAssets, NET_WORTH_SCORE_SHARE_MODERATE) -> 7
+            else -> 6
         }
     }
+
+    private fun hasNetWorthShareAtLeast(netWorth: Double, totalAssets: Double, threshold: Double): Boolean =
+        if (netWorth.isFinite() && totalAssets.isFinite() && totalAssets > 0.0) {
+            compareAssetShare(netWorth, totalAssets, threshold) >= 0
+        } else {
+            netWorth / totalAssets >= threshold
+        }
+
+    // Сравниваем денежные суммы напрямую, чтобы деление Double не смещало пороги.
+    private fun compareAssetShare(amount: Double, totalAssets: Double, threshold: Double): Int =
+        BigDecimal.valueOf(amount).compareTo(BigDecimal.valueOf(totalAssets).multiply(BigDecimal.valueOf(threshold)))
 
     // =========================================================================
     // 7. Бенчмарк Fidelity (Fidelity Ratio)

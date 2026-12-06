@@ -44,7 +44,7 @@ The app calculates nine metrics:
 
 Values are accompanied by color-coded assessments and brief explanations. Metric formulas expand on tap, and the information control sits next to the value.
 
-Cash flow and savings rate of zero are negative indicators in the metrics view. Net worth of zero is neutral. Positive net worth is positive when it is at least 50% of total assets and otherwise neutral. Fidelity is positive at 100% of its target or above, neutral from 70% up to but excluding 100%, and negative below 70%. When Fidelity is unavailable, the audit explains the missing prerequisite.
+Cash flow and savings rate of zero are negative indicators in the metrics view. With positive total assets, net worth is green at 70% of assets or above, neutral from zero to below 70%, and negative below zero. This green threshold matches a debt ratio of 30% or below at the same currency precision. Fidelity is positive at 100% of its target or above, neutral from 70% up to but excluding 100%, and negative below 70%. When Fidelity is unavailable, the audit explains the missing prerequisite.
 
 Zero denominators have explicit boundary rules. With no income, savings rate is −100% for a deficit and 0% otherwise. With no assets, debt ratio is positive infinity when liabilities exist, a critical case worth 0 points, and 0 when there are no liabilities. With zero expenses, the underlying formulas still produce 12 safety months for a positive reserve and 0 for a zero reserve. They produce CFS values of 30, −1 or 0 according to the sign of net worth. The metrics screen shows safety months and CFS as unavailable in this case and still displays the emergency fund amount.
 

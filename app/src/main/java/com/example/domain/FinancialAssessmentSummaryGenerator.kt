@@ -225,7 +225,13 @@ object FinancialAssessmentSummaryGenerator {
             strengthCandidate(result, FinancialAssessmentId.EMERGENCY_FUND, strings.assessmentSummaryStrengthEmergencyFund, Meaning.RESERVE)?.let(::add)
             strengthCandidate(result, FinancialAssessmentId.SAFETY_MONTHS, strings.assessmentSummaryStrengthSafetyMonths, Meaning.RESERVE)?.let(::add)
             strengthCandidate(result, FinancialAssessmentId.DEBT_RATIO, debtStrengthText, Meaning.DEBT_LOAD)?.let(::add)
-            strengthCandidate(result, FinancialAssessmentId.NET_WORTH, strings.assessmentSummaryStrengthNetWorth, Meaning.CAPITAL_SHORTFALL)?.let(::add)
+            strengthCandidate(
+                result, FinancialAssessmentId.NET_WORTH,
+                strings.assessmentSummaryStrengthNetWorth(
+                    strings.formatThreshold(FinancialMetricEvaluator.NET_WORTH_POSITIVE_SHARE_THRESHOLD * 100)
+                ),
+                Meaning.CAPITAL_SHORTFALL
+            )?.let(::add)
             strengthCandidate(result, FinancialAssessmentId.FIDELITY, strings.assessmentSummaryStrengthFidelity, Meaning.AGE_BENCHMARK)?.let(::add)
             strengthCandidate(result, FinancialAssessmentId.CFS, strings.assessmentSummaryStrengthCfs, Meaning.CAPITAL_SHORTFALL)?.let(::add)
         }

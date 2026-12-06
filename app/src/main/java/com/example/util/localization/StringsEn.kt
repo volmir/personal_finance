@@ -664,7 +664,7 @@ val StringsEn: AppStrings = object : AppStrings {
 
     override val auditNetWorthTitle: String = "Net Worth"
     override val auditNetWorthStrong: String = "✅ Net Worth (Own Capital: %1${'$'}s): Strong positive balance. Aggregate assets comfortably exceed financial liabilities, providing a solid foundation."
-    override val auditNetWorthBalanced: String = "ℹ️ Net Worth (Own Capital: %1${'$'}s): Net worth is not negative, but liabilities exceed half of total assets."
+    override val auditNetWorthBalanced: String = "ℹ️ Net Worth (Own Capital: %1${'$'}s): Net worth is not negative, but liabilities exceed %2${'$'}s%% of total assets."
     override val auditNetWorthNoAssets: String = "ℹ️ Net Worth (%1${'$'}s): No assets or liabilities are recorded."
     override val auditNetWorthNegative: String = "🚨 Net Worth (Negative Balance: %1${'$'}s): Negative net worth (technical insolvency). Total liabilities exceed all possessed assets."
 
@@ -745,7 +745,7 @@ val StringsEn: AppStrings = object : AppStrings {
     override val assessmentSummaryStrengthSafetyMonths: String = "the reserve covers expenses adequately"
     override val assessmentSummaryStrengthDebtRatioNoDebt: String = "there is no debt"
     override val assessmentSummaryStrengthDebtRatioLow: String = "debt load is low relative to assets"
-    override val assessmentSummaryStrengthNetWorth: String = "net worth is at least half of total assets"
+    override val assessmentSummaryStrengthNetWorth: (String) -> String = { share -> "net worth is at least ${share}% of total assets" }
     override val assessmentSummaryStrengthFidelity: String = "liquid and financial capital meets the age benchmark"
     override val assessmentSummaryStrengthCfs: String = "net capital, including property, covers several years of expenses"
 
