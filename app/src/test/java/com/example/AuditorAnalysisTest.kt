@@ -7,11 +7,13 @@ import com.example.domain.FinanceCalculator
 import com.example.domain.FinancialMetricEvaluator
 import com.example.domain.model.AuditIndicatorStatus
 import com.example.domain.FinancialAssessmentSummaryGenerator
+import com.example.domain.model.FinancialAssessmentGroup
 import com.example.domain.model.FinancialAssessmentId
 import com.example.util.Formatters
 import com.example.util.localization.AppLanguage
 import com.example.util.localization.getAppStrings
 import java.time.LocalDate
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -37,7 +39,7 @@ class AuditorAnalysisTest {
             val opinion = AuditorAnalysisGenerator.generate(input, metrics, lang)
             val item = opinion.negative.single { it.id == "cash_flow" }
             assertEquals("$lang", AuditIndicatorStatus.NEGATIVE, item.status)
-            assertEquals("$lang", FinancialMetricEvaluator.getCashFlowStatus(0.0), item.status)
+            assertEquals("$lang", FinancialMetricEvaluator.getCashFlowStatus(metrics.cashFlow, metrics.savingsRate), item.status)
             assertFalse("$lang", opinion.positive.any { it.id == "cash_flow" })
             assertFalse("$lang", opinion.neutral.any { it.id == "cash_flow" })
             assertTrue("$lang", item.text.startsWith("⚠️"))
@@ -45,6 +47,38 @@ class AuditorAnalysisTest {
             if (lang == AppLanguage.RU) {
                 assertTrue(item.text.contains("доходы равны расходам", ignoreCase = true))
             }
+        }
+    }
+
+    @Test
+    fun `three percent surplus keeps its audit text and is neutral in the export and summary`() {
+        val input = FinancialInputData.usAverageData().copy(monthlyIncome = 6_000.0, monthlyExpenses = 5_820.0)
+        val metrics = FinanceCalculator.calculate(input, today = LocalDate.of(2026, 11, 6))
+        assertEquals(180.0, metrics.cashFlow, 0.0)
+        assertEquals(3.0, metrics.savingsRate, 0.0)
+        for (lang in AppLanguage.values()) {
+            val strings = getAppStrings(lang)
+            val opinion = AuditorAnalysisGenerator.generate(input, metrics, lang)
+            val cashFlow = opinion.neutral.single { it.id == "cash_flow" }
+            val surplusText = String.format(
+                Locale.ROOT, strings.auditCashFlowPositive,
+                Formatters.formatMoney(metrics.cashFlow, input.currencySymbol, lang)
+            )
+            assertEquals("$lang", AuditIndicatorStatus.NEUTRAL, cashFlow.status)
+            assertEquals("$lang", 5, cashFlow.component.score)
+            assertEquals("$lang", surplusText, cashFlow.text)
+            assertTrue("$lang", cashFlow.text.startsWith("✅"))
+
+            val summary = FinancialAssessmentSummaryGenerator.generate(metrics.scores, input, metrics, lang)
+            assertTrue("$lang", summary.isAvailable)
+            assertFalse("$lang", (summary.risks + summary.strengths).any { it.id.group == FinancialAssessmentGroup.BUDGET })
+            val export = opinion.toFormattedShareText(input, metrics, lang)
+            val neutralSection = export.substringAfter(
+                String.format(Locale.ROOT, strings.auditShareNeutralHeader, opinion.neutral.size),
+                missingDelimiterValue = ""
+            ).substringBefore(String.format(Locale.ROOT, strings.auditShareNegativeHeader, opinion.negative.size))
+            assertTrue("$lang", neutralSection.contains(surplusText))
+            assertTrue("$lang", export.contains(summary.text))
         }
     }
 

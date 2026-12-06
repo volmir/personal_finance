@@ -192,7 +192,7 @@ class MetricsScreenRobolectricTest {
         assertValue(strings.metricSafetyMonthsTitle, unavailable, neutralColor)
         assertValue(strings.metricCfsTitle, unavailable, neutralColor)
 
-        val cashFlowColor = StatusColors.getTextColor(FinancialMetricEvaluator.getCashFlowStatus(0.0), darkTheme = false)
+        val cashFlowColor = StatusColors.getTextColor(FinancialMetricEvaluator.getCashFlowStatus(zeroMetrics.cashFlow, zeroMetrics.savingsRate), darkTheme = false)
         val savingsColor = StatusColors.getTextColor(FinancialMetricEvaluator.getSavingsRateStatus(0.0), darkTheme = false)
         assertEquals(0.0, zeroMetrics.cashFlow, 0.0)
         assertEquals(0.0, zeroMetrics.savingsRate, 0.0)

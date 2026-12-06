@@ -120,10 +120,10 @@ class FinancialAssessmentProfilesTest {
     )
 
     private val average45ExpectedAssessment = ExpectedAssessment(
-        scores = listOf(9, 8, 10, 10, 10, 10, 6, 8, 10),
-        groups = listOf(8.2, 10.0, 10.0, 260.0 / 35.0),
-        rawScore = 8.65,
-        totalScore = 8.7,
+        scores = listOf(8, 8, 10, 10, 10, 10, 6, 8, 10),
+        groups = listOf(8.0, 10.0, 10.0, 260.0 / 35.0),
+        rawScore = 8.60,
+        totalScore = 8.6,
         coverage = 100,
         status = AuditIndicatorStatus.POSITIVE
     )
@@ -238,10 +238,10 @@ class FinancialAssessmentProfilesTest {
                 cfs = 2.261904761904762
             ),
             expected = ExpectedAssessment(
-                scores = listOf(9, 8, 10, 10, 4, 6, 3, 6, 10),
-                groups = listOf(8.2, 10.0, 70.0 / 15.0, 180.0 / 35.0),
-                rawScore = 7.05,
-                totalScore = 7.1,
+                scores = listOf(8, 8, 10, 10, 4, 6, 3, 6, 10),
+                groups = listOf(8.0, 10.0, 70.0 / 15.0, 180.0 / 35.0),
+                rawScore = 7.00,
+                totalScore = 7.0,
                 coverage = 100,
                 status = AuditIndicatorStatus.POSITIVE
             ),
@@ -263,10 +263,10 @@ class FinancialAssessmentProfilesTest {
                 cfs = 20.114942528735632
             ),
             expected = ExpectedAssessment(
-                scores = listOf(8, 5, 0, 0, 10, 10, 0, 9, 10),
-                groups = listOf(5.6, 0.0, 10.0, 225.0 / 35.0),
-                rawScore = 5.15,
-                totalScore = 5.2,
+                scores = listOf(5, 5, 0, 0, 10, 10, 0, 9, 10),
+                groups = listOf(5.0, 0.0, 10.0, 225.0 / 35.0),
+                rawScore = 5.00,
+                totalScore = 5.0,
                 coverage = 100,
                 status = AuditIndicatorStatus.NEUTRAL
             ),
@@ -288,10 +288,10 @@ class FinancialAssessmentProfilesTest {
                 cfs = 0.08389261744966443
             ),
             expected = ExpectedAssessment(
-                scores = listOf(8, 5, 4, 4, 10, 10, 2, 2, 10),
-                groups = listOf(5.6, 4.0, 10.0, 2.0),
-                rawScore = 4.6,
-                totalScore = 4.6,
+                scores = listOf(5, 5, 4, 4, 10, 10, 2, 2, 10),
+                groups = listOf(5.0, 4.0, 10.0, 2.0),
+                rawScore = 4.45,
+                totalScore = 4.5,
                 coverage = 100,
                 status = AuditIndicatorStatus.NEUTRAL
             ),
@@ -314,10 +314,10 @@ class FinancialAssessmentProfilesTest {
                 cfs = 0.0
             ),
             expected = ExpectedAssessment(
-                scores = listOf(8, 6, 0, 0, 10, 5, 0, 2, 10),
-                groups = listOf(6.4, 0.0, 125.0 / 15.0, 50.0 / 35.0),
-                rawScore = 3.35,
-                totalScore = 3.4,
+                scores = listOf(6, 6, 0, 0, 10, 5, 0, 2, 10),
+                groups = listOf(6.0, 0.0, 125.0 / 15.0, 50.0 / 35.0),
+                rawScore = 3.25,
+                totalScore = 3.3,
                 coverage = 100,
                 status = AuditIndicatorStatus.NEGATIVE
             ),
@@ -339,10 +339,10 @@ class FinancialAssessmentProfilesTest {
                 cfs = -0.75
             ),
             expected = ExpectedAssessment(
-                scores = listOf(9, 8, 4, 4, 0, 0, 0, 0, 10),
-                groups = listOf(8.2, 4.0, 0.0, 0.0),
-                rawScore = 3.05,
-                totalScore = 3.1,
+                scores = listOf(8, 8, 4, 4, 0, 0, 0, 0, 10),
+                groups = listOf(8.0, 4.0, 0.0, 0.0),
+                rawScore = 3.00,
+                totalScore = 3.0,
                 coverage = 100,
                 status = AuditIndicatorStatus.NEGATIVE
             ),
@@ -364,10 +364,10 @@ class FinancialAssessmentProfilesTest {
                 cfs = -1.25
             ),
             expected = ExpectedAssessment(
-                scores = listOf(9, 8, 0, 0, 0, 0, 0, 0, 10),
-                groups = listOf(8.2, 0.0, 0.0, 0.0),
-                rawScore = 2.05,
-                totalScore = 2.1,
+                scores = listOf(8, 8, 0, 0, 0, 0, 0, 0, 10),
+                groups = listOf(8.0, 0.0, 0.0, 0.0),
+                rawScore = 2.00,
+                totalScore = 2.0,
                 coverage = 100,
                 status = AuditIndicatorStatus.NEGATIVE
             ),
@@ -456,10 +456,10 @@ class FinancialAssessmentProfilesTest {
         ).let { profile ->
             profile.copy(
                 expected = profile.expected.copy(
-                    scores = listOf(9, 8, 10, 10, 10, 10, null, 8, 10),
-                    groups = listOf(8.2, 10.0, 10.0, 8.0),
-                    rawScore = 8.85,
-                    totalScore = 8.9,
+                    scores = listOf(8, 8, 10, 10, 10, 10, null, 8, 10),
+                    groups = listOf(8.0, 10.0, 10.0, 8.0),
+                    rawScore = 8.80,
+                    totalScore = 8.8,
                     coverage = 90
                 )
             )
@@ -495,9 +495,9 @@ class FinancialAssessmentProfilesTest {
                 cfs = 2.261904761904762
             ),
             expected = ExpectedAssessment(
-                scores = listOf(9, 8, 7, 7, 4, 6, 3, 6, 10),
-                groups = listOf(8.2, 7.0, 70.0 / 15.0, 180.0 / 35.0),
-                rawScore = 6.30,
+                scores = listOf(8, 8, 7, 7, 4, 6, 3, 6, 10),
+                groups = listOf(8.0, 7.0, 70.0 / 15.0, 180.0 / 35.0),
+                rawScore = 6.25,
                 totalScore = 6.3,
                 coverage = 100,
                 status = AuditIndicatorStatus.NEUTRAL
@@ -592,7 +592,7 @@ class FinancialAssessmentProfilesTest {
             .single { it.id.stableId == "fidelity" }.score)
         assertEquals(90, result.coveragePercent)
         assertTrue(result.isIncomplete)
-        assertEquals(8.9, requireNotNull(result.totalScore), 0.0)
+        assertEquals(8.8, requireNotNull(result.totalScore), 0.0)
         assertEquals(FireStatus.INVALID_AGE, metrics.fireStatus)
     }
 
@@ -625,7 +625,7 @@ class FinancialAssessmentProfilesTest {
             base.input.copy(inflationPercent = 20.0), today = fixedToday
         ).scores
 
-        assertEquals(8.7, requireNotNull(baseResult.totalScore), 0.0)
+        assertEquals(8.6, requireNotNull(baseResult.totalScore), 0.0)
         assertEquals(baseResult.totalScore, highResult.totalScore)
         assertEquals(baseResult.totalScore, extremeResult.totalScore)
         assertEquals(baseResult.coveragePercent, highResult.coveragePercent)
@@ -653,7 +653,7 @@ class FinancialAssessmentProfilesTest {
             profile.input.copy(monthlyExpenses = profile.input.monthlyIncome), today = fixedToday
         )
 
-        assertEquals(8.7, requireNotNull(base.scores.totalScore), 0.0)
+        assertEquals(8.6, requireNotNull(base.scores.totalScore), 0.0)
         // Budget drops to 0. CFS falls from tier 8 to tier 6. Other weighted tiers hold.
         assertEquals(6.1, requireNotNull(updated.scores.totalScore), 0.0)
         assertEquals(base.realReturnPercent, updated.realReturnPercent, 0.0)
@@ -671,7 +671,7 @@ class FinancialAssessmentProfilesTest {
         assertEquals(7, liquidOnlyResult.components.components.single { it.id.stableId == "safety_months" }.score)
         assertEquals(10.0, requireNotNull(includedResult[FinancialAssessmentGroup.RESERVE].score), 1e-12)
         assertEquals(7.0, requireNotNull(liquidOnlyResult[FinancialAssessmentGroup.RESERVE].score), 1e-12)
-        assertEquals(7.1, requireNotNull(includedResult.totalScore), 0.0)
+        assertEquals(7.0, requireNotNull(includedResult.totalScore), 0.0)
         assertEquals(6.3, requireNotNull(liquidOnlyResult.totalScore), 0.0)
         assertEquals(
             includedResult[FinancialAssessmentGroup.BUDGET],

@@ -86,7 +86,7 @@ class FinancialConsistencyIntegrationTest {
     }
 
     private fun expectedStatuses(metrics: CalculatedMetrics): Map<String, AuditIndicatorStatus?> = mapOf(
-        "cash_flow" to FinancialMetricEvaluator.getCashFlowStatus(metrics.cashFlow),
+        "cash_flow" to FinancialMetricEvaluator.getCashFlowStatus(metrics.cashFlow, metrics.savingsRate),
         "savings_rate" to FinancialMetricEvaluator.getSavingsRateStatus(metrics.savingsRate),
         "emergency_fund" to FinancialMetricEvaluator.getSafetyMonthsStatus(metrics.safetyMonths),
         "safety_months" to FinancialMetricEvaluator.getSafetyMonthsStatus(metrics.safetyMonths),

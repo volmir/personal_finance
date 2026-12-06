@@ -5,6 +5,7 @@ import com.example.domain.FinanceCalculator
 import com.example.domain.FinancialAssessmentCalculator
 import com.example.domain.FinancialAssessmentInput
 import com.example.domain.FinancialMetricEvaluator
+import com.example.domain.model.AuditIndicatorStatus
 import com.example.domain.model.FinancialAssessmentComponent
 import com.example.domain.model.FinancialAssessmentComponents
 import com.example.domain.model.FinancialAssessmentGroup
@@ -163,22 +164,65 @@ class FinancialAssessmentCalculatorTest {
     fun `cash flow score covers boundaries and unavailable cases`() {
         assertEquals(0, FinancialMetricEvaluator.getCashFlowScore(0.0, 50.0, 6_000.0))
         assertEquals(0, FinancialMetricEvaluator.getCashFlowScore(-0.01, 50.0, 6_000.0))
-        assertEquals(8, FinancialMetricEvaluator.getCashFlowScore(1.0, 0.0, 6_000.0))
-        assertEquals(8, FinancialMetricEvaluator.getCashFlowScore(1.0, 20.0, 6_000.0))
-        assertEquals(9, FinancialMetricEvaluator.getCashFlowScore(1.0, Math.nextUp(20.0), 6_000.0))
-        assertEquals(9, FinancialMetricEvaluator.getCashFlowScore(1.0, Math.nextDown(50.0), 6_000.0))
-        assertEquals(10, FinancialMetricEvaluator.getCashFlowScore(1.0, 50.0, 6_000.0))
+        assertEquals(5, FinancialMetricEvaluator.getCashFlowScore(1.0, -1.0, 6_000.0))
+        assertEquals(5, FinancialMetricEvaluator.getCashFlowScore(1.0, 0.0, 6_000.0))
+        assertEquals(5, FinancialMetricEvaluator.getCashFlowScore(1.0, 3.0, 6_000.0))
+        assertEquals(7, FinancialMetricEvaluator.getCashFlowScore(1.0, 20.0, 6_000.0))
+        assertEquals(8, FinancialMetricEvaluator.getCashFlowScore(1.0, Math.nextUp(20.0), 6_000.0))
+        assertEquals(5, FinancialMetricEvaluator.getCashFlowScore(1.0, Math.nextUp(0.0), 6_000.0))
         assertEquals(10, FinancialMetricEvaluator.getCashFlowScore(Double.MAX_VALUE, 50.0, 6_000.0))
+
+        for ((threshold, score) in listOf(8.0 to 6, 15.0 to 7, 35.0 to 9, 50.0 to 10)) {
+            assertEquals("below $threshold", score - 1, FinancialMetricEvaluator.getCashFlowScore(1.0, Math.nextDown(threshold), 6_000.0))
+            assertEquals("at $threshold", score, FinancialMetricEvaluator.getCashFlowScore(1.0, threshold, 6_000.0))
+            assertEquals("above $threshold", score, FinancialMetricEvaluator.getCashFlowScore(1.0, Math.nextUp(threshold), 6_000.0))
+        }
+        assertEquals(5, FinancialMetricEvaluator.getCashFlowScore(1.0, Math.nextDown(0.0), 6_000.0))
+        assertEquals(7, FinancialMetricEvaluator.getCashFlowScore(1.0, Math.nextDown(20.0), 6_000.0))
 
         assertNull(FinancialMetricEvaluator.getCashFlowScore(1.0, 50.0, 0.0))
         assertNull(FinancialMetricEvaluator.getCashFlowScore(1.0, 50.0, -1.0))
-        assertNull(FinancialMetricEvaluator.getCashFlowScore(Double.NaN, 50.0, 6_000.0))
-        assertNull(FinancialMetricEvaluator.getCashFlowScore(1.0, Double.NaN, 6_000.0))
-        assertNull(FinancialMetricEvaluator.getCashFlowScore(1.0, 50.0, Double.NaN))
-        assertNull(FinancialMetricEvaluator.getCashFlowScore(Double.POSITIVE_INFINITY, 50.0, 6_000.0))
+        for (invalid in listOf(Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY)) {
+            assertNull(FinancialMetricEvaluator.getCashFlowScore(invalid, 50.0, 6_000.0))
+            assertNull(FinancialMetricEvaluator.getCashFlowScore(1.0, invalid, 6_000.0))
+            assertNull(FinancialMetricEvaluator.getCashFlowScore(1.0, 50.0, invalid))
+        }
 
         // Отрицательный поток остаётся валидным критическим случаем.
         assertEquals(0, FinancialMetricEvaluator.getCashFlowScore(-1.0, Double.NaN, Double.NaN))
+    }
+
+    @Test
+    fun `cash flow status handles sign threshold and unavailable raw values`() = with(FinancialMetricEvaluator) {
+        assertEquals(AuditIndicatorStatus.NEGATIVE, getCashFlowStatus(0.0, 50.0))
+        assertEquals(AuditIndicatorStatus.NEGATIVE, getCashFlowStatus(-0.01, 50.0))
+        assertEquals(AuditIndicatorStatus.NEUTRAL, getCashFlowStatus(1.0, 3.0))
+        assertEquals(AuditIndicatorStatus.NEUTRAL, getCashFlowStatus(1.0, 20.0))
+        assertEquals(AuditIndicatorStatus.POSITIVE, getCashFlowStatus(1.0, Math.nextUp(20.0)))
+        for (rate in listOf(-1.0, 0.0)) {
+            assertEquals(AuditIndicatorStatus.NEUTRAL, getCashFlowStatus(1.0, rate))
+            assertEquals(AuditIndicatorStatus.NEGATIVE, getSavingsRateStatus(rate))
+            assertEquals(0, getSavingsRateScore(rate))
+        }
+        for (invalid in listOf(Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY)) {
+            assertEquals(AuditIndicatorStatus.NEGATIVE, getCashFlowStatus(invalid, 50.0))
+            assertEquals(AuditIndicatorStatus.NEUTRAL, getCashFlowStatus(1.0, invalid))
+        }
+    }
+
+    @Test
+    fun `consistent budget inputs share scores and statuses on the positive savings scale`() = with(FinancialMetricEvaluator) {
+        val income = 6_000.0
+        for (rate in listOf(1.0, 5.0, 8.0, 15.0, 20.0, 20.01, 35.0, 50.0, 80.0)) {
+            val cashFlow = income * rate / 100.0
+            val score = requireNotNull(getCashFlowScore(cashFlow, rate, income))
+            val savingsScore = getSavingsRateScore(rate)
+            val status = getCashFlowStatus(cashFlow, rate)
+            assertEquals("$rate%", savingsScore, score)
+            assertEquals("$rate%", getSavingsRateStatus(rate), status)
+            assertEquals("$rate%", status, getComponentScoreStatus(score))
+            assertEquals("$rate%", status, getComponentScoreStatus(savingsScore))
+        }
     }
 
     @Test

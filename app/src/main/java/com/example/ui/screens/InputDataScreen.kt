@@ -274,7 +274,7 @@ fun InputDataScreen(
                     title = strings.cashFlowTitle,
                     formula = strings.cashFlowFormula,
                     value = Formatters.formatMoney(metrics.cashFlow, inputData.currencySymbol, lang),
-                    valueColor = StatusColors.getColor(FinancialMetricEvaluator.getCashFlowStatus(metrics.cashFlow)),
+                    valueColor = StatusColors.getColor(FinancialMetricEvaluator.getCashFlowStatus(metrics.cashFlow, metrics.savingsRate)),
                     modifier = Modifier.testTag("input_metric_cash_flow")
                 )
 

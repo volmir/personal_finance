@@ -162,9 +162,9 @@ object AuditorAnalysisGenerator {
         }
 
         // 1. Денежный поток (Cash Flow)
-        val cashFlowStatus = FinancialMetricEvaluator.getCashFlowStatus(metrics.cashFlow)
+        val cashFlowStatus = FinancialMetricEvaluator.getCashFlowStatus(metrics.cashFlow, metrics.savingsRate)
         val cashFlowAnalysis = when {
-            cashFlowStatus == AuditIndicatorStatus.POSITIVE -> indicator(
+            metrics.cashFlow > 0.0 -> indicator(
                 id = CASH_FLOW,
                 title = strings.auditCashFlowTitle,
                 status = cashFlowStatus,

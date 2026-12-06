@@ -44,7 +44,7 @@ The app calculates nine metrics:
 
 Values are accompanied by color-coded assessments and brief explanations. Metric formulas expand on tap, and the information control sits next to the value.
 
-Cash flow and savings rate of zero are negative indicators in the metrics view. With positive total assets, net worth is green at 70% of assets or above, neutral from zero to below 70%, and negative below zero. This green threshold matches a debt ratio of 30% or below at the same currency precision. Fidelity is positive at 100% of its target or above, neutral from 70% up to but excluding 100%, and negative below 70%. When Fidelity is unavailable, the audit explains the missing prerequisite.
+Cash flow and savings rate at or below zero are negative indicators in the metrics view. A cash surplus is neutral through a savings rate of 20% and positive above 20%. With positive total assets, net worth is green at 70% of assets or above, neutral from zero to below 70%, and negative below zero. This green threshold matches a debt ratio of 30% or below at the same currency precision. Fidelity is positive at 100% of its target or above, neutral from 70% up to but excluding 100%, and negative below 70%. When Fidelity is unavailable, the audit explains the missing prerequisite.
 
 Zero denominators have explicit boundary rules. With no income, savings rate is −100% for a deficit and 0% otherwise. With no assets, debt ratio is positive infinity when liabilities exist, a critical case worth 0 points, and 0 when there are no liabilities. With zero expenses, the underlying formulas still produce 12 safety months for a positive reserve and 0 for a zero reserve. They produce CFS values of 30, −1 or 0 according to the sign of net worth. The metrics screen shows safety months and CFS as unavailable in this case and still displays the emergency fund amount.
 
@@ -58,6 +58,8 @@ The working version scores nine indicators on a 0–10 integer scale. Eight cont
 | Reserve | 25% | Emergency fund 5%, safety months 20% |
 | Debt | 15% | Debt ratio 10%, net worth 5% |
 | Capital | 35% | Fidelity 10%, CFS 25% |
+
+Both budget indicators use the savings rate scale when income and cash flow are positive. Their combined 25% weight reflects a single aspect of the budget. The audit text and ✅ still indicate a surplus when the cash flow card is neutral.
 
 Real return receives a separate forecast rating with zero weight. Each group averages the available component scores using their weights. The group keeps its original weight unless all its components are unavailable, in which case the total is normalized over the remaining groups. Coverage is the sum of the original weights of the available components. The total is unavailable when income, expenses, assets and liabilities are all zero or when no group is available. See the [assessment methodology](docs/financial-assessment-methodology.md).
 

@@ -17,33 +17,29 @@ object FinancialMetricEvaluator {
     // =========================================================================
 
     /**
-     * Статус денежного потока:
-     * > 0 — позитивный,
-     * <= 0 — негативный.
+     * Статус значения денежного потока. Неположительный поток негативен.
+     * При положительном потоке статус позитивен только при конечной норме сбережений > 20%.
+     * Для неконечного потока негативный статус служит защитным значением, оценка недоступна.
      */
-    fun getCashFlowStatus(cashFlow: Double): AuditIndicatorStatus = when {
-        cashFlow > 0.0 -> AuditIndicatorStatus.POSITIVE
-        else -> AuditIndicatorStatus.NEGATIVE
+    fun getCashFlowStatus(cashFlow: Double, savingsRate: Double): AuditIndicatorStatus = when {
+        !cashFlow.isFinite() || cashFlow <= CASH_FLOW_SCORE_ZERO_THRESHOLD -> AuditIndicatorStatus.NEGATIVE
+        savingsRate.isFinite() && savingsRate > SAVINGS_RATE_POSITIVE_THRESHOLD -> AuditIndicatorStatus.POSITIVE
+        else -> AuditIndicatorStatus.NEUTRAL
     }
 
     const val CASH_FLOW_SCORE_ZERO_THRESHOLD = 0.0
 
     /**
      * Балл денежного потока. Нулевой и отрицательный поток получают 0.
-     * При положительном потоке и положительном доходе используется норма сбережений:
-     * <= 20% — 8, (20%, 50%) — 9, >= 50% — 10.
-     * Положительный поток при нулевом доходе не оценивается: отсутствует знаменатель.
+     * При положительном потоке применяется шкала нормы сбережений с минимумом в 5 баллов.
+     * Для этой оценки нужны конечный положительный доход и конечная норма сбережений.
      */
     fun getCashFlowScore(cashFlow: Double, savingsRate: Double, monthlyIncome: Double): Int? {
         if (!cashFlow.isFinite()) return null
         if (cashFlow <= CASH_FLOW_SCORE_ZERO_THRESHOLD) return 0
         if (!monthlyIncome.isFinite() || monthlyIncome <= 0.0) return null
         if (!savingsRate.isFinite()) return null
-        return when {
-            savingsRate <= SAVINGS_RATE_POSITIVE_THRESHOLD -> 8
-            savingsRate < SAVINGS_RATE_TIER_EXCELLENT -> 9
-            else -> 10
-        }
+        return getSavingsRateScore(savingsRate).coerceAtLeast(5)
     }
 
     // =========================================================================

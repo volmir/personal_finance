@@ -71,6 +71,10 @@ class FinanceCalculatorTest {
         )
         val metrics = FinanceCalculator.calculate(input, today = today)
 
+        assertEquals(1_200.0, metrics.cashFlow, 0.0)
+        assertEquals(20.0, metrics.savingsRate, 0.0)
+        assertEquals(7, metrics.scores.components.scoreOf(FinancialAssessmentId.CASH_FLOW))
+        assertEquals(7, metrics.scores.components.scoreOf(FinancialAssessmentId.SAVINGS_RATE))
         assertEquals(2.6, metrics.fidelityMultiplier, 0.001)
         assertEquals(187_200.0, metrics.fidelityTarget, 0.01)
         assertEquals(55_000.0, metrics.fidelityCapital, 0.01)
@@ -80,8 +84,8 @@ class FinanceCalculatorTest {
         assertEquals(155_000.0, metrics.netWorth, 0.01)
         assertEquals(155_000.0 / 57_600.0, metrics.financialFreedomRatio, 0.001)
         assertEquals(6, metrics.scores.components.scoreOf(FinancialAssessmentId.CFS))
-        // FA-06: 6.7 → 6.8. The four groups include cash flow, net worth and Fidelity.
-        assertEquals(6.8, requireNotNull(metrics.scores.totalScore), 0.0)
+        // EXP-04: Cash flow drops from 8 to 7, reducing the raw total by 0.05.
+        assertEquals(6.7, requireNotNull(metrics.scores.totalScore), 0.0)
 
         val propertyRemoved = FinanceCalculator.calculate(input.copy(propertyAssets = 0.0, liabilities = 0.0), today = today)
         assertEquals(metrics.fidelityCapital, propertyRemoved.fidelityCapital, 0.01)

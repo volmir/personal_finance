@@ -188,7 +188,7 @@ fun MetricsScreen(
                     formula = strings.metricCashFlowFormula,
                     description = strings.metricCashFlowDesc,
                     icon = Icons.Default.MonetizationOn,
-                    highlightColor = StatusColors.getColor(FinancialMetricEvaluator.getCashFlowStatus(metrics.cashFlow)),
+                    highlightColor = StatusColors.getColor(FinancialMetricEvaluator.getCashFlowStatus(metrics.cashFlow, metrics.savingsRate)),
                     subValue = when {
                         metrics.cashFlow > 0.0 -> strings.metricCashFlowPositiveSub
                         metrics.cashFlow == 0.0 -> strings.metricCashFlowNeutralSub

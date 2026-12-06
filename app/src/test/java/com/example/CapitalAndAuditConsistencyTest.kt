@@ -204,7 +204,7 @@ class CapitalAndAuditConsistencyTest {
     }
 
     @Test
-    fun `audit icons and groups match evaluator statuses for 100 seeded profiles in all languages`() {
+    fun `audit groups and icons follow their rules for 100 seeded profiles in all languages`() {
         val random = Random(20261107)
         val seenGroups = mutableSetOf<AuditIndicatorStatus>()
         repeat(100) { index ->
@@ -224,7 +224,7 @@ class CapitalAndAuditConsistencyTest {
             )
             val metrics = FinanceCalculator.calculate(input, today = today)
             val statuses = mapOf(
-                "cash_flow" to FinancialMetricEvaluator.getCashFlowStatus(metrics.cashFlow),
+                "cash_flow" to FinancialMetricEvaluator.getCashFlowStatus(metrics.cashFlow, metrics.savingsRate),
                 "savings_rate" to FinancialMetricEvaluator.getSavingsRateStatus(metrics.savingsRate),
                 "emergency_fund" to FinancialMetricEvaluator.getSafetyMonthsStatus(metrics.safetyMonths),
                 "safety_months" to FinancialMetricEvaluator.getSafetyMonthsStatus(metrics.safetyMonths),
@@ -252,7 +252,16 @@ class CapitalAndAuditConsistencyTest {
                         seenGroups += status
                         assertEquals(label, status, item.status)
                         assertEquals(label, statuses[item.id], item.status)
-                        assertTrue(label, icons.any { item.text.startsWith(it) })
+                        if (item.id == "cash_flow") {
+                            val icon = when {
+                                metrics.cashFlow > 0.0 -> "✅"
+                                metrics.cashFlow == 0.0 -> "⚠️"
+                                else -> "🚨"
+                            }
+                            assertTrue(label, item.text.startsWith(icon))
+                        } else {
+                            assertTrue(label, icons.any { item.text.startsWith(it) })
+                        }
                     }
                 }
             }

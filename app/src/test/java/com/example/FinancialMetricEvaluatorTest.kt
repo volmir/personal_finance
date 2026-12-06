@@ -317,7 +317,7 @@ class FinancialMetricEvaluatorTest {
         assertEquals(0, FinancialMetricEvaluator.getSavingsRateScore(-5.0))
         assertEquals(AuditIndicatorStatus.NEGATIVE, FinancialMetricEvaluator.getSavingsRateStatus(0.0))
         assertEquals(0, FinancialMetricEvaluator.getSavingsRateScore(0.0))
-        assertEquals(AuditIndicatorStatus.NEGATIVE, FinancialMetricEvaluator.getCashFlowStatus(0.0))
+        assertEquals(AuditIndicatorStatus.NEGATIVE, FinancialMetricEvaluator.getCashFlowStatus(0.0, 0.0))
         val negOpinion = AuditorAnalysisGenerator.generate(negInput, negMetrics, AppLanguage.RU)
         val negSr = (negOpinion.positive + negOpinion.neutral + negOpinion.negative).first { it.id == "savings_rate" }
         assertEquals(AuditIndicatorStatus.NEGATIVE, negSr.status)

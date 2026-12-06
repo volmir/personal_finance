@@ -65,7 +65,7 @@ The application is structured into 4 cohesive functional tabs:
 8. **Financial Freedom Ratio (CFS):** `Net Worth / Annual Expenses`, including property in net worth. It expresses capital in years of current expenses; readiness to live on capital income is assessed separately on the FIRE tab.
 9. **Real Return:** Fisher equation `r = (1 + R) / (1 + i) - 1`, with the model's lower limit of −50%.
 
-Cash flow and savings rate equal to zero are negative indicators. A zero net worth is neutral. In 1.0.3, the net worth indicator turns green at 70% of positive total assets, matching the debt ratio cutoff of 30%. Fidelity is unavailable when the birth date is invalid or its income-based target is zero. Further boundary rules are documented in [APP_DESCRIPTION.md](./APP_DESCRIPTION.md).
+Cash flow and savings rate at or below zero are negative indicators. A zero net worth is neutral. In 1.0.3, a cash surplus is neutral through a savings rate of 20% and positive above 20%. The net worth indicator turns green at 70% of positive total assets, matching the debt ratio cutoff of 30%. Fidelity is unavailable when the birth date is invalid or its income-based target is zero. Further boundary rules are documented in [APP_DESCRIPTION.md](./APP_DESCRIPTION.md).
 
 ### 3. Scores & Auditor Opinion
 
