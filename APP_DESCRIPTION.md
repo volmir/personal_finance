@@ -16,7 +16,7 @@ The user enters:
 - expected nominal return, inflation, and the capital-gains tax rate;
 - birth date and the life-expectancy age through which the projection runs.
 
-Expandable guidance with category examples is available for income, expenses, assets, liabilities, investments, and planning-horizon parameters. The emergency-fund toggle determines whether financial assets count toward the reserve: the reserve equals either liquid assets alone or liquid and financial assets combined. By default, the form contains demonstration values identified in the code as US averages; these are a starting example, not an assessment of the user or local statistics.
+Expandable guidance with category examples is available for income, expenses, assets, liabilities, investments, and planning-horizon parameters. The reserve uses liquid assets by default on new installations. The emergency-fund toggle adds financial assets to the reserve, and existing installations keep their reserve setting after updates. The initial form contains demonstration values identified in the code as US averages; these are a starting example, not an assessment of the user or local statistics.
 
 Users can choose among 13 currency symbols: `$`, `€`, `₽`, `₴`, `₸`, `Br`, `֏`, `£`, `¥`, `CHF`, `C$`, `A$`, `₹`. The selection changes the displayed symbol without converting amounts or using exchange rates.
 
@@ -34,7 +34,7 @@ The app calculates nine metrics:
 
 1. **Cash Flow:** monthly income minus monthly expenses.
 2. **Savings Rate:** cash flow divided by income, expressed as a percentage.
-3. **Emergency Fund:** the selected combination of liquid and financial assets.
+3. **Emergency Fund:** liquid assets plus financial assets when the toggle is enabled.
 4. **Safety Months:** the reserve divided by monthly expenses.
 5. **Debt Ratio:** liabilities divided by total assets.
 6. **Net Worth:** all assets minus liabilities.

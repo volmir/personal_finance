@@ -118,7 +118,9 @@ class LocalPreferencesAndViewModelRobolectricTest {
     fun `first launch assigns default US values and subsequent launches preserve user changes`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         // Ensure clean preferences for first-launch test
-        context.getSharedPreferences("user_finance_data", Context.MODE_PRIVATE).edit().clear().commit()
+        val prefs = context.getSharedPreferences("user_finance_data", Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+        assertTrue(prefs.all.isEmpty())
 
         val prefsManager = LocalPreferencesManager(context)
         assertTrue(prefsManager.isFirstLaunch())
@@ -129,6 +131,9 @@ class LocalPreferencesAndViewModelRobolectricTest {
         assertEquals(4800.0, initialData.monthlyExpenses, 0.01)
         assertEquals("$", initialData.currencySymbol)
         assertEquals(20.0, initialData.capitalGainsTaxPercent, 0.01)
+        assertFalse(initialData.includeFinancialInEmergencyFund)
+        assertFalse(prefs.getBoolean("include_financial_emergency", true))
+        assertEquals(initialData, LocalPreferencesManager(context).loadData())
         assertFalse(prefsManager.isFirstLaunch())
 
         // 2. User modifies indicators and settings
@@ -171,6 +176,44 @@ class LocalPreferencesAndViewModelRobolectricTest {
         assertTrue(loadedSim.scenarios.salaryIncrease20)
         assertTrue(loadedSim.scenarios.expensesPlus25)
         assertFalse(loadedSim.scenarios.jobLoss)
+    }
+
+    @Test
+    fun `both explicit emergency fund modes survive a new manager`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val prefs = context.getSharedPreferences("user_finance_data", Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+        val manager = LocalPreferencesManager(context)
+
+        for (includeFinancialAssets in listOf(true, false)) {
+            val input = FinancialInputData(monthlyIncome = 8_100.0, includeFinancialInEmergencyFund = includeFinancialAssets)
+            manager.saveData(input, synchronous = true)
+            assertEquals(includeFinancialAssets, prefs.getBoolean("include_financial_emergency", !includeFinancialAssets))
+            assertEquals(input, LocalPreferencesManager(context).loadData())
+        }
+    }
+
+    @Test
+    fun `initialized preferences without the emergency fund key retain the legacy mode and saved data`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val prefs = context.getSharedPreferences("user_finance_data", Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+        val input = FinancialInputData(
+            monthlyIncome = 8_100.0,
+            monthlyExpenses = 3_900.0,
+            liquidAssets = 18_000.0,
+            financialAssets = 21_500.0,
+            currencySymbol = "€",
+            includeFinancialInEmergencyFund = true
+        )
+        LocalPreferencesManager(context).saveData(input, synchronous = true)
+        prefs.edit().putBoolean("initialized", true).remove("include_financial_emergency").commit()
+        val beforeLoad = prefs.all
+
+        val manager = LocalPreferencesManager(context)
+        assertFalse(manager.shouldShowSampleDataNotice())
+        assertEquals(input, manager.loadData())
+        assertEquals(beforeLoad, prefs.all)
     }
 
     @Test

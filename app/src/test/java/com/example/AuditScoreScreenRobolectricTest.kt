@@ -195,7 +195,7 @@ class AuditScoreScreenRobolectricTest {
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun `methodology discloses catalog weights in the score card without clipping`() {
         val input = FinancialInputData.defaultData()
-        val metrics = FinanceCalculator.calculate(input, today = LocalDate.of(2025, 1, 1))
+        val metrics = FinanceCalculator.calculate(input, today = LocalDate.of(2026, 11, 30))
         val lang = AppLanguage.RU
         val strings = StringsRu
         val percentFormat = NumberFormat.getPercentInstance(lang.locale)
@@ -229,6 +229,10 @@ class AuditScoreScreenRobolectricTest {
         }
 
         val headerTag = "audit_score_header_card"
+        composeRule.onNode(
+            hasAnyAncestor(hasTestTag(headerTag)) and hasText(strings.scoresTotalResult(Formatters.formatScore(6.2, lang))),
+            useUnmergedTree = true
+        ).assertIsDisplayed()
         val toggle = composeRule.onNodeWithTag("assessment_methodology")
         val body = composeRule.onNodeWithTag("assessment_methodology_body")
         body.assertDoesNotExist()
@@ -303,6 +307,11 @@ class AuditScoreScreenRobolectricTest {
         val strings = StringsRu
         val opinion = AuditorAnalysisGenerator.generate(input, metrics, lang)
         val groups = listOf(opinion.positive, opinion.neutral, opinion.negative, opinion.unavailable)
+        val reserveValues = mapOf(
+            "emergency_fund" to Formatters.formatMoney(15_000.0, "$", lang),
+            "safety_months" to Formatters.formatRatio(3.125, lang)
+        )
+        assertEquals(reserveValues.keys, opinion.neutral.filter { it.id in reserveValues }.map { it.id }.toSet())
         val sections = listOf(
             strings.positiveSectionTitle(opinion.positive.size),
             strings.neutralSectionTitle(opinion.neutral.size),
@@ -384,6 +393,10 @@ class AuditScoreScreenRobolectricTest {
                 assertTextFits(score)
                 if (expectedScore == null) {
                     composeRule.onNode(child and hasText(item.text), useUnmergedTree = true).assertExists()
+                }
+                reserveValues[item.id]?.let { value ->
+                    score.assertTextEquals(strings.scoreSlashOutOfTen("7"))
+                    composeRule.onNode(child and hasText(value, substring = true), useUnmergedTree = true).assertExists()
                 }
             }
         }

@@ -17,7 +17,7 @@ data class FinancialInputData(
     val inflationPercent: Double = 2.5,
     val capitalGainsTaxPercent: Double = 20.0,
     val currencySymbol: String = "$",
-    val includeFinancialInEmergencyFund: Boolean = true
+    val includeFinancialInEmergencyFund: Boolean = false
 ) {
     companion object {
         // Средние показатели жителя США (US Average Data)

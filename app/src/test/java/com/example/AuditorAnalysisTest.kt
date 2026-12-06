@@ -186,7 +186,8 @@ class AuditorAnalysisTest {
     @Test
     fun testAuditorAnalysisAllMetricsGrouping() {
         val input = FinancialInputData.usAverageData()
-        val metrics = FinanceCalculator.calculate(input)
+        val today = LocalDate.of(2026, 11, 30)
+        val metrics = FinanceCalculator.calculate(input, today = today)
 
         val opinion = AuditorAnalysisGenerator.generate(input, metrics, AppLanguage.RU)
 
@@ -209,6 +210,16 @@ class AuditorAnalysisTest {
         )
         assertEquals(expectedIds, allIds)
 
+        for (lang in AppLanguage.entries) {
+            val strings = getAppStrings(lang)
+            val localized = AuditorAnalysisGenerator.generate(input, metrics, lang)
+            val fund = localized.neutral.single { it.id == "emergency_fund" }
+            val months = localized.neutral.single { it.id == "safety_months" }
+            val target = strings.formatThreshold(FinancialMetricEvaluator.SAFETY_MONTHS_POSITIVE_THRESHOLD)
+            assertEquals(strings.auditEmergencyFundNeutral(Formatters.formatMoney(15_000.0, "$", lang), target), fund.text)
+            assertEquals(strings.auditSafetyMonthsNeutral(Formatters.formatRatio(3.125, lang), target), months.text)
+        }
+
         // Проверяем динамическое реагирование при смене вводных данных:
         // Если расходы резко превышают доходы, денежный поток и норма сбережений становятся негативными
         val stressedInput = input.copy(
@@ -216,7 +227,7 @@ class AuditorAnalysisTest {
             monthlyExpenses = 100_000.0,
             liabilities = 10_000_000.0 // огромный долг
         )
-        val stressedMetrics = FinanceCalculator.calculate(stressedInput)
+        val stressedMetrics = FinanceCalculator.calculate(stressedInput, today = today)
         val stressedOpinion = AuditorAnalysisGenerator.generate(stressedInput, stressedMetrics, AppLanguage.RU)
 
         assertEquals(9, stressedOpinion.totalCount)

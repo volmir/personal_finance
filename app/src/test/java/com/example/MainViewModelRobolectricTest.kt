@@ -57,6 +57,7 @@ class MainViewModelRobolectricTest {
         assertTrue(viewModel.showSampleDataNotice.value)
         val input = viewModel.inputData.value
         assertEquals(FinancialInputData.usAverageData(), input)
+        assertFalse(input.includeFinancialInEmergencyFund)
 
         // The first actual display persists the marker while the dialog remains open.
         viewModel.markSampleDataNoticeShown()
@@ -89,11 +90,12 @@ class MainViewModelRobolectricTest {
     }
 
     @Test
-    fun `sample data notice is not offered to an existing install`() {
+    fun `legacy install without the emergency fund key keeps its data and skips the sample notice`() {
         val prefs = LocalPreferencesManager(app)
-        val input = FinancialInputData.usAverageData().copy(monthlyIncome = 12_345.0)
+        val input = FinancialInputData.usAverageData().copy(monthlyIncome = 12_345.0, includeFinancialInEmergencyFund = true)
         prefs.saveData(input)
         val rawPrefs = app.getSharedPreferences("user_finance_data", Context.MODE_PRIVATE)
+        rawPrefs.edit().remove("include_financial_emergency").commit()
         assertTrue(rawPrefs.getBoolean("initialized", false))
         assertFalse(rawPrefs.getBoolean("sample_data_notice_shown", false))
 
@@ -113,6 +115,27 @@ class MainViewModelRobolectricTest {
         assertFalse(viewModel.showSampleDataNotice.value)
         assertEquals(input, LocalPreferencesManager(app).loadData())
         viewModel.flushPendingSave()
+    }
+
+    @Test
+    fun `language currency recalculation and simulation reset preserve the saved emergency fund mode`() {
+        val manager = LocalPreferencesManager(app)
+        for (includeFinancialAssets in listOf(true, false)) {
+            manager.saveData(FinancialInputData(includeFinancialInEmergencyFund = includeFinancialAssets))
+            val viewModel = MainViewModel(app) { today }
+            assertEquals(includeFinancialAssets, viewModel.inputData.value.includeFinancialInEmergencyFund)
+            viewModel.updateLanguageFromSystem("de")
+            viewModel.updateInputData { it.copy(currencySymbol = "€") }
+            viewModel.refresh()
+            viewModel.toggleScenario("job_loss")
+            viewModel.resetSimulation()
+            viewModel.flushPendingSave()
+
+            val restarted = MainViewModel(app) { today }
+            assertEquals(includeFinancialAssets, restarted.inputData.value.includeFinancialInEmergencyFund)
+            assertEquals("€", restarted.inputData.value.currencySymbol)
+            assertEquals(if (includeFinancialAssets) 55_000.0 else 15_000.0, restarted.metrics.value.emergencyFund, 0.0)
+        }
     }
 
     @Test

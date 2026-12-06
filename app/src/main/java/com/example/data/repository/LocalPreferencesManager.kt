@@ -100,6 +100,7 @@ class LocalPreferencesManager(context: Context) {
             inflationPercent = FinancialInputLimits.clampRatePercent(loadDouble(KEY_INFLATION, 2.5)),
             capitalGainsTaxPercent = FinancialInputLimits.clampTaxPercent(loadDouble(KEY_CAPITAL_GAINS_TAX, 20.0)),
             currencySymbol = prefs.getString(KEY_CURRENCY, "$") ?: "$",
+            // Older initialized installs without the key included financial assets.
             includeFinancialInEmergencyFund = prefs.getBoolean(KEY_INCLUDE_FINANCIAL_EMERGENCY, true)
         )
     }

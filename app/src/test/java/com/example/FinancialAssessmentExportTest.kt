@@ -211,7 +211,7 @@ class FinancialAssessmentExportTest {
 
     @Test
     fun `exports retain the reserve and disclose unavailable scores for expenses below half a yen`() {
-        val input = base.copy(currencySymbol = "¥", monthlyExpenses = 0.4)
+        val input = base.copy(currencySymbol = "¥", monthlyExpenses = 0.4, includeFinancialInEmergencyFund = true)
         val metrics = FinanceCalculator.calculate(input, today = today)
         for (lang in AppLanguage.entries) {
             val strings = getAppStrings(lang)

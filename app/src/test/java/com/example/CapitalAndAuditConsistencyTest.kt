@@ -275,7 +275,7 @@ class CapitalAndAuditConsistencyTest {
             val input = FinancialInputData.usAverageData().copy(
                 monthlyIncome = 10_000.0, monthlyExpenses = 5_000.0,
                 liquidAssets = 60_000.0, financialAssets = cfs * 60_000.0 - 60_000.0,
-                propertyAssets = 0.0, liabilities = 0.0
+                propertyAssets = 0.0, liabilities = 0.0, includeFinancialInEmergencyFund = true
             )
             val metrics = FinanceCalculator.calculate(input, today = today)
             assertEquals(cfs, metrics.financialFreedomRatio, 0.0)

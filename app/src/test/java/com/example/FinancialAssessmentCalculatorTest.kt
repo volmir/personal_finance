@@ -638,7 +638,7 @@ class FinancialAssessmentCalculatorTest {
 
     @Test
     fun `expenses below half a yen are unavailable for assessment only`() {
-        val source = FinancialInputData(currencySymbol = "¥", monthlyExpenses = 0.4)
+        val source = FinancialInputData(currencySymbol = "¥", monthlyExpenses = 0.4, includeFinancialInEmergencyFund = true)
         val metrics = FinanceCalculator.calculate(source, today = fixedToday)
 
         assertEquals(55_000.0 / 0.4, metrics.safetyMonths, 0.0)

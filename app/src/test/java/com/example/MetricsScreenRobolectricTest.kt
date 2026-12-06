@@ -115,6 +115,17 @@ class MetricsScreenRobolectricTest {
         selectCategory(StringsRu.categoryCapitalRisks)
         composeRule.onNodeWithTag(emergencyFundCard).assertExists()
         composeRule.onNodeWithTag(cashFlowCard).assertDoesNotExist()
+        composeRule.onNode(
+            hasAnyAncestor(hasTestTag(emergencyFundCard)) and hasText(Formatters.formatMoney(15_000.0, "$", AppLanguage.RU)),
+            useUnmergedTree = true
+        ).assertExists()
+        composeRule.onNodeWithText(StringsRu.metricEmergencyFundSubOnlyLiquid).assertExists()
+        val safetyMonthsCard = metricCardTag(StringsRu.metricSafetyMonthsTitle)
+        composeRule.onNode(
+            hasAnyAncestor(hasTestTag(safetyMonthsCard)) and
+                hasText("${Formatters.formatRatio(3.125, AppLanguage.RU)} ${StringsRu.monthsSuffix}"),
+            useUnmergedTree = true
+        ).assertExists()
 
         selectCategory(StringsRu.categoryBenchmarks)
         composeRule.onNodeWithTag(fidelityCard).assertExists()

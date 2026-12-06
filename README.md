@@ -48,7 +48,7 @@ The application is structured into 4 cohesive functional tabs:
   - *Financial Assets:* Stock portfolios, index funds/ETFs, bonds, retirement accounts.
   - *Property Assets:* Full estimated value of a primary residence, vehicles, and other property. Enter debts separately, so they are deducted once.
 - **Liabilities:** Enter a total for mortgages, car loans, consumer loans, credit balances, or other obligations.
-- **Emergency Fund Setting:** Choose whether financial assets are included with liquid assets when calculating the emergency reserve.
+- **Emergency Fund Setting:** The reserve uses liquid assets by default on new installations. Enable the setting to include financial assets as well. Existing installations keep their reserve setting after updates.
 - **Demographics & Investment Parameters:** Birth date, life expectancy, expected nominal return, inflation, and capital-gains tax assumption.
 - **Currency Display:** Choose among USD, EUR, RUB, UAH, KZT, BYN, AMD, GBP, JPY, CHF, CAD, AUD, and INR symbols. This changes displayed units; it does not convert amounts or fetch exchange rates.
 - **Precision:** Money uses two decimal places; yen amounts are displayed and entered as whole numbers. Input rounding follows the selected currency precision.

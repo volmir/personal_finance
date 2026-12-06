@@ -84,8 +84,8 @@ class FinanceCalculatorTest {
         assertEquals(155_000.0, metrics.netWorth, 0.01)
         assertEquals(155_000.0 / 57_600.0, metrics.financialFreedomRatio, 0.001)
         assertEquals(6, metrics.scores.components.scoreOf(FinancialAssessmentId.CFS))
-        // EXP-04: Cash flow drops from 8 to 7, reducing the raw total by 0.05.
-        assertEquals(6.7, requireNotNull(metrics.scores.totalScore), 0.0)
+        // EXP-05: Both reserve scores drop from 9 to 7, reducing the raw total by 0.50.
+        assertEquals(6.2, requireNotNull(metrics.scores.totalScore), 0.0)
 
         val propertyRemoved = FinanceCalculator.calculate(input.copy(propertyAssets = 0.0, liabilities = 0.0), today = today)
         assertEquals(metrics.fidelityCapital, propertyRemoved.fidelityCapital, 0.01)
@@ -140,9 +140,17 @@ class FinanceCalculatorTest {
     }
 
     @Test
+    fun `financial assets are excluded from the emergency fund by default`() {
+        assertFalse(FinancialInputData().includeFinancialInEmergencyFund)
+    }
+
+    @Test
     fun testUSAverageDefaultsAndBaselineMetrics() {
         val input = FinancialInputData.usAverageData()
-        val metrics = FinanceCalculator.calculate(input, today = LocalDate.of(2026, 11, 30))
+        val today = LocalDate.of(2026, 11, 30)
+        val metrics = FinanceCalculator.calculate(input, today = today)
+        val withFinancialAssets = input.copy(includeFinancialInEmergencyFund = true)
+        val combinedReserve = FinanceCalculator.calculate(withFinancialAssets, today = today)
 
         assertEquals(6_000.0, input.monthlyIncome, 0.01)
         assertEquals(4_800.0, input.monthlyExpenses, 0.01)
@@ -150,6 +158,31 @@ class FinanceCalculatorTest {
         assertEquals(20.0, metrics.savingsRate, 0.01)
         assertEquals(15_000.0, input.liquidAssets, 0.01)
         assertEquals(40_000.0, input.financialAssets, 0.01)
+        assertEquals(15_000.0, metrics.emergencyFund, 0.0)
+        assertEquals(3.125, metrics.safetyMonths, 0.0)
+        assertEquals(55_000.0, combinedReserve.emergencyFund, 0.0)
+        assertEquals(55_000.0 / 4_800.0, combinedReserve.safetyMonths, 0.0)
+        val reserveIds = setOf(FinancialAssessmentId.EMERGENCY_FUND, FinancialAssessmentId.SAFETY_MONTHS)
+        for (id in FinancialAssessmentId.entries) {
+            if (id in reserveIds) {
+                assertEquals(7, metrics.scores.components.scoreOf(id))
+                assertEquals(9, combinedReserve.scores.components.scoreOf(id))
+            } else {
+                assertEquals(combinedReserve.scores.components[id], metrics.scores.components[id])
+            }
+        }
+        assertEquals(6.7, requireNotNull(combinedReserve.scores.totalScore), 0.0)
+        assertEquals(6.2, requireNotNull(metrics.scores.totalScore), 0.0)
+        assertEquals(0.50, requireNotNull(combinedReserve.scores.rawScore) - requireNotNull(metrics.scores.rawScore), 1e-9)
+        assertEquals(combinedReserve, metrics.copy(
+            emergencyFund = combinedReserve.emergencyFund,
+            safetyMonths = combinedReserve.safetyMonths,
+            scores = combinedReserve.scores
+        ))
+        assertEquals(
+            FinanceCalculator.generateTrajectory(combinedReserve, withFinancialAssets, today = today),
+            FinanceCalculator.generateTrajectory(metrics, input, today = today)
+        )
         assertEquals(280_000.0, input.propertyAssets, 0.01)
         assertEquals(180_000.0, input.liabilities, 0.01)
         assertEquals(335_000.0, metrics.totalAssets, 0.01)
@@ -327,7 +360,8 @@ class FinanceCalculatorTest {
             birthDate = "1985-06-15",
             lifeExpectancy = 80,
             nominalReturnPercent = 14.5,
-            inflationPercent = 8.5
+            inflationPercent = 8.5,
+            includeFinancialInEmergencyFund = true
         )
         val metrics = FinanceCalculator.calculate(input)
 
