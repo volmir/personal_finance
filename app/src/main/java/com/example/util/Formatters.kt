@@ -55,22 +55,29 @@ object Formatters {
         }
     }
 
-    fun formatMoney(amount: Double, currency: String = "$", lang: AppLanguage): String {
+    fun formatMoney(amount: Double, currency: String = "$", lang: AppLanguage): String =
+        formatMoney(amount, currency, lang, currencyFractionDigits(currency))
+
+    fun formatMoneyEstimate(amount: Double, currency: String = "$", lang: AppLanguage): String =
+        formatMoney(amount, currency, lang, 0)
+
+    private fun formatMoney(amount: Double, currency: String, lang: AppLanguage, digits: Int): String {
         if (!amount.isFinite()) return com.example.util.localization.getAppStrings(lang).metricUnavailableValue
         val strings = com.example.util.localization.getAppStrings(lang)
-        val digits = currencyFractionDigits(currency)
         val bd = BigDecimal.valueOf(amount).setScale(digits, RoundingMode.HALF_UP)
         val isNegative = bd.signum() < 0
         val minusBeforeCurrency = lang != AppLanguage.RU && isNegative
-        val absAmount = bd.abs().toDouble()
         val df = decimalFormat(lang, digits).apply {
             roundingMode = RoundingMode.HALF_UP
         }
-        val formattedAmount = if (lang == AppLanguage.RU && isNegative) {
-            "-${df.format(absAmount)}"
+        val absAmount = bd.abs()
+        // Keep the existing Double rendering at the currency's usual precision, including JPY.
+        val number = if (digits == currencyFractionDigits(currency)) {
+            df.format(absAmount.toDouble())
         } else {
             df.format(absAmount)
         }
+        val formattedAmount = if (lang == AppLanguage.RU && isNegative) "-$number" else number
         // Preserve the existing suffix currency for positive DE/FR/IT/ES amounts.
         val currencyAtEnd = lang != AppLanguage.RU && lang != AppLanguage.EN && !minusBeforeCurrency
         return String.format(
@@ -238,7 +245,7 @@ object Formatters {
         lang: AppLanguage
     ): String {
         return when (status) {
-            FireStatus.REACHED_NOW, FireStatus.REACHABLE -> formatMoney(amount, currency, lang)
+            FireStatus.REACHED_NOW, FireStatus.REACHABLE -> formatMoneyEstimate(amount, currency, lang)
             else -> com.example.util.localization.getAppStrings(lang).metricUnavailableValue
         }
     }

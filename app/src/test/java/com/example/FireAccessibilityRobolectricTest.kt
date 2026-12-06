@@ -14,9 +14,11 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -107,11 +109,11 @@ class FireAccessibilityRobolectricTest {
                 assertTrue(description.startsWith(strings.fireChartBaseForecast))
                 assertTrue(description.contains(strings.fireChartAxes(
                     Formatters.formatRatio(38.0, lang), Formatters.formatRatio(65.0, lang),
-                    Formatters.formatMoney(0.0, input.currencySymbol, lang),
-                    Formatters.formatMoney(500000.0, input.currencySymbol, lang)
+                    Formatters.formatMoneyEstimate(0.0, input.currencySymbol, lang),
+                    Formatters.formatMoneyEstimate(500000.0, input.currencySymbol, lang)
                 )))
-                assertTrue(description.contains(Formatters.formatMoney(12000.0, input.currencySymbol, lang)))
-                assertTrue(description.contains(Formatters.formatMoney(450000.0, input.currencySymbol, lang)))
+                assertTrue(description.contains(Formatters.formatMoneyEstimate(12000.0, input.currencySymbol, lang)))
+                assertTrue(description.contains(Formatters.formatMoneyEstimate(450000.0, input.currencySymbol, lang)))
                 assertTrue(description.contains(Formatters.formatFireRetirementAge(metrics.currentAge + metrics.yearsToRetirement, fireStatus, lang)))
                 assertFalse(description.contains("NaN"))
                 assertFalse(description.contains("Infinity"))
@@ -170,33 +172,36 @@ class FireAccessibilityRobolectricTest {
         val lang = AppLanguage.RU
         val strings = getAppStrings(lang)
         val points = listOf(
-            TrajectoryPoint(40.0, 0.0, -300.0, 900.0, false),
-            TrajectoryPoint(41.0, 1.0, -100.0, 600.0, false),
-            TrajectoryPoint(42.0, 2.0, 100.0, 0.0, false)
+            TrajectoryPoint(40.0, 0.0, -300.50, 900.49, false),
+            TrajectoryPoint(41.0, 1.0, -100.49, 600.50, false),
+            TrajectoryPoint(42.0, 2.0, 100.49, 0.0, false)
         )
-        fun money(value: Double) = Formatters.formatMoney(value, "¥", lang)
         fun age(value: Double) = Formatters.formatRatio(value, lang)
+        val minLabel = "-301 €"
+        val maxLabel = "900 €"
         composeRule.setContent {
             MaterialTheme {
                 CompositionLocalProvider(LocalAppLanguage provides lang, LocalAppStrings provides strings) {
-                    FireTrajectoryChart(points, 2.0, 40, "¥", fireStatus = FireStatus.UNREACHABLE)
+                    FireTrajectoryChart(points, 2.0, 40, "€", fireStatus = FireStatus.UNREACHABLE)
                 }
             }
         }
         val chart = composeRule.onNodeWithTag("fire_trajectory_chart")
         val description = chart.fetchSemanticsNode().config[SemanticsProperties.ContentDescription].single()
-        assertTrue(description.contains(strings.fireChartAxes(age(40.0), age(42.0), money(-300.0), money(900.0))))
-        assertTrue(description.contains(strings.fireChartDataPoint(age(40.0), money(-300.0), money(900.0))))
+        assertTrue(description.contains(strings.fireChartAxes(age(40.0), age(42.0), minLabel, maxLabel)))
+        assertTrue(description.contains(strings.fireChartDataPoint(age(40.0), minLabel, maxLabel)))
+        composeRule.onNode(hasText(minLabel), useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNode(hasText(maxLabel), useUnmergedTree = true).assertIsDisplayed()
         composeRule.onNodeWithTag("fire_chart_status_label").assertTextEquals(strings.fireUnreachableText)
 
         val tooltip = composeRule.onNodeWithTag("fire_chart_tooltip")
         val plot = composeRule.onNodeWithTag("fire_trajectory_plot")
         plot.performTouchInput { click(center) }
-        val expectedDeficit = strings.fireChartDataPoint(age(41.0), money(-100.0), money(600.0))
+        val expectedDeficit = strings.fireChartDataPoint(age(41.0), "-100 €", "601 €")
         tooltip.assertTextEquals(expectedDeficit)
         assertEquals(expectedDeficit, chart.fetchSemanticsNode().config[SemanticsProperties.StateDescription])
         chart.performSemanticsAction(SemanticsActions.SetProgress) { it(2f) }
-        val expectedSurplus = strings.fireChartDataPoint(age(42.0), money(100.0), money(0.0))
+        val expectedSurplus = strings.fireChartDataPoint(age(42.0), "100 €", "0 €")
         tooltip.assertTextEquals(expectedSurplus)
         assertEquals(expectedSurplus, chart.fetchSemanticsNode().config[SemanticsProperties.StateDescription])
     }

@@ -111,13 +111,13 @@ class FireFormatterTest {
     }
 
     @Test
-    fun `target capital keeps money formatting when FIRE is reached or reachable`() {
+    fun `target capital uses whole currency units when FIRE is reached or reachable`() {
         for (lang in AppLanguage.values()) {
             for (status in listOf(FireStatus.REACHED_NOW, FireStatus.REACHABLE)) {
-                for (amount in listOf(0.0, 1_234_567.89)) {
+                for ((amount, whole) in listOf(0.0 to 0.0, 803_009.58 to 803_010.0)) {
                     assertEquals(
                         "$lang $status $amount",
-                        Formatters.formatMoney(amount, "€", lang),
+                        Formatters.formatMoney(whole, "¥", lang).replace('¥', '€'),
                         Formatters.formatFireTargetCapital(amount, "€", status, lang)
                     )
                 }

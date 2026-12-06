@@ -850,6 +850,7 @@ class FireRetirementScreenRobolectricTest {
     fun `hero status matrix across base and simulation subtabs never renders 0 for reached or sub-tenth`() {
         val input = FinancialInputData.usAverageData()
         val sampleMetrics = FinanceCalculator.calculate(input, today = LocalDate.of(2026, 11, 6))
+            .copy(retirementTargetCapital = 803_009.58)
         val baseMetrics = mutableStateOf(sampleMetrics)
         val simMetrics = mutableStateOf(sampleMetrics)
         val simState = mutableStateOf(FireSimulationState())
@@ -897,6 +898,14 @@ class FireRetirementScreenRobolectricTest {
 
         fun assertBaseHeroMatches(status: FireStatus, years: Double = 12.5) {
             composeRule.onNodeWithTag("fire_subtab_base").performClick()
+            val expectedCapital = when (status) {
+                FireStatus.REACHED_NOW, FireStatus.REACHABLE -> "803 010 $"
+                else -> strings.metricUnavailableValue
+            }
+            composeRule.onAllNodes(
+                hasText(expectedCapital) and hasAnyAncestor(hasTestTag("fire_hero_card")),
+                useUnmergedTree = true
+            ).assertCountEquals(1)
             when (status) {
                 FireStatus.REACHED_NOW -> {
                     composeRule.onNodeWithTag("fire_reached_title").assertIsDisplayed()

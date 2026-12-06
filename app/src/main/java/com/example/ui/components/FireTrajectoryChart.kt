@@ -101,15 +101,15 @@ fun FireTrajectoryChart(
     val retireAge = currentAge + yearsToRetire
     var selectedIndex by remember(trajectory) { mutableIntStateOf(-1) }
     val selectedPoint = trajectory.getOrNull(selectedIndex)
-    val minCapitalLabel = Formatters.formatMoney(axis.minCapital, currencySymbol, lang)
-    val maxCapitalLabel = Formatters.formatMoney(axis.maxCapital, currencySymbol, lang)
-    val zeroLabel = Formatters.formatMoney(0.0, currencySymbol, lang)
+    val minCapitalLabel = Formatters.formatMoneyEstimate(axis.minCapital, currencySymbol, lang)
+    val maxCapitalLabel = Formatters.formatMoneyEstimate(axis.maxCapital, currencySymbol, lang)
+    val zeroLabel = Formatters.formatMoneyEstimate(0.0, currencySymbol, lang)
     val axisLabelStyle = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
 
     fun describePoint(point: TrajectoryPoint): String = strings.fireChartDataPoint(
         Formatters.formatRatio(point.age, lang),
-        Formatters.formatMoney(point.accumulatedCapital, currencySymbol, lang),
-        Formatters.formatMoney(point.requiredCapital, currencySymbol, lang)
+        Formatters.formatMoneyEstimate(point.accumulatedCapital, currencySymbol, lang),
+        Formatters.formatMoneyEstimate(point.requiredCapital, currencySymbol, lang)
     )
 
     val selectedDescription = selectedPoint?.let(::describePoint)

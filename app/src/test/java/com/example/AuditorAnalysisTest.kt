@@ -126,24 +126,29 @@ class AuditorAnalysisTest {
     }
 
     @Test
-    fun `export target capital availability follows FIRE status without changing metrics`() {
-        val input = FinancialInputData.usAverageData()
+    fun `export rounds available FIRE capital and preserves current money precision`() {
+        val input = FinancialInputData.usAverageData().copy(monthlyIncome = 8_000.58)
         val baseMetrics = FinanceCalculator.calculate(input, today = java.time.LocalDate.of(2026, 11, 1))
-        val targetCapital = 1_234_567.89
+        val targetCapital = 803_009.58
         assertEquals(FireStatus.REACHABLE, baseMetrics.fireStatus)
 
         for (lang in AppLanguage.values()) {
             val strings = com.example.util.localization.getAppStrings(lang)
+            val expectedIncomeLine = String.format(
+                java.util.Locale.ROOT, strings.exportIncomeLine,
+                Formatters.formatMoney(input.monthlyIncome, input.currencySymbol, lang)
+            )
             for (status in FireStatus.values()) {
                 val metrics = baseMetrics.copy(fireStatus = status, retirementTargetCapital = targetCapital)
                 val expectedValue = when (status) {
                     FireStatus.REACHED_NOW, FireStatus.REACHABLE ->
-                        Formatters.formatMoney(targetCapital, input.currencySymbol, lang)
+                        Formatters.formatMoney(803_010.0, "¥", lang).replace("¥", input.currencySymbol)
                     else -> strings.metricUnavailableValue
                 }
 
                 val export = AuditorAnalysisGenerator.generateExportSummary(input, metrics, lang)
 
+                assertTrue("$lang $status", export.lineSequence().any { it == expectedIncomeLine })
                 assertTrue(
                     "$lang $status",
                     export.lineSequence().any {

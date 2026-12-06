@@ -64,6 +64,28 @@ class LocalizationFormattersTest {
     }
 
     @Test
+    fun moneyEstimatesUseLocalizedWholeUnitsAndRoundOriginalAmountHalfUp() {
+        val cases = listOf(
+            803_009.58 to 803_010.0,
+            -803_009.58 to -803_010.0,
+            0.0 to 0.0,
+            -0.0 to 0.0,
+            0.49 to 0.0,
+            -0.49 to 0.0,
+            0.50 to 1.0,
+            -0.50 to -1.0,
+            1.495 to 1.0
+        )
+        for (lang in AppLanguage.values()) {
+            for ((amount, whole) in cases) {
+                val yen = Formatters.formatMoney(whole, "¥", lang)
+                assertEquals("$lang $amount €", yen.replace('¥', '€'), Formatters.formatMoneyEstimate(amount, "€", lang))
+                assertEquals("$lang $amount ¥", Formatters.formatMoney(amount, "¥", lang), Formatters.formatMoneyEstimate(amount, "¥", lang))
+            }
+        }
+    }
+
+    @Test
     fun negativeMoneyPlacesSignBeforeCurrencyExceptRussianAndPreservesPositiveFormat() {
         val numbers = mapOf(
             AppLanguage.RU to "1 000,00",
@@ -140,6 +162,8 @@ class LocalizationFormattersTest {
             for (value in listOf(Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY)) {
                 assertEquals("$lang $value money", "—", Formatters.formatMoney(value, "€", lang))
                 assertEquals("$lang $value yen", "—", Formatters.formatMoney(value, "¥", lang))
+                assertEquals("$lang $value estimate", "—", Formatters.formatMoneyEstimate(value, "€", lang))
+                assertEquals("$lang $value yen estimate", "—", Formatters.formatMoneyEstimate(value, "¥", lang))
                 assertEquals("$lang $value number", "—", Formatters.formatNumber(value, lang))
                 assertEquals("$lang $value percentage", "—", Formatters.formatPercent(value, lang))
             }
