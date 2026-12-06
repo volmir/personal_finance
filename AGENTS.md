@@ -34,7 +34,7 @@ Personal Finance & FIRE Audit — offline Android app (Kotlin, Jetpack Compose, 
 | Version | `versionName 1.0.3`, `versionCode 4` (`app/build.gradle.kts`), in preparation; published release is `1.0.2` / `3` |
 | Release tag | Published `v1.0.2`, commit `293849bcb33355ef68df9da68e09892fe2262529`; never delete or move published tags |
 | SDK | minSdk 24, targetSdk 36, compileSdk 36.1 (`release(36) { minorApiLevel = 1 }`) |
-| Toolchain | JDK 17 supported (former CI); JDK 21 verified locally. AGP 9.1.1, Kotlin 2.2.10, Compose BOM 2024.09.00, core library desugaring 2.1.5 |
+| Toolchain | JDK 17 supported (former CI); JDK 21 verified locally. AGP 9.1.1, Kotlin 2.2.10, Compose BOM 2024.09.01, core library desugaring 2.1.5 |
 | Dependencies | all in `gradle/libs.versions.toml`; FLOSS only |
 | Distribution | F-Droid only (IzzyOnDroid is declined; do not add anything for it). GitHub Releases via `v*` tags |
 | Network | app has **no INTERNET permission** and works fully offline. Do not add one, no analytics, no ads, no proprietary SDKs |

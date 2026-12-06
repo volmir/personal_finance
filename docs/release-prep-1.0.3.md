@@ -59,6 +59,47 @@ Release-сборки ниже были запущены до уточнения 
 
 Проверены профили `orchestrator`, затем последовательно `unit && android && release`. Release-проверки выполнялись с удалёнными из окружения `KEYSTORE_PATH`, `STORE_PASSWORD`, `KEY_PASSWORD`, `KEY_ALIAS`, чтобы получить именно неподписанный APK. Генератор скриншотов запускался отдельно с opt-in и `--rerun-tasks`, как предусмотрено правилами проекта.
 
+## EXP-09. Compose BOM — 06.12.2026
+
+Выбрана стабильная BOM `2024.09.01` от 10.09.2024. По метаданным AAR основных компонентов ей достаточно compileSdk 34 и minSdk 21. Компилятор Compose поставляется с Kotlin 2.2.10. Для перехода хватило одной строки каталога версий. [Таблица BOM](https://developer.android.com/develop/ui/compose/bom/bom-mapping), [POM в Google Maven](https://dl.google.com/dl/android/maven2/androidx/compose/compose-bom/2024.09.01/compose-bom-2024.09.01.pom), [Compose UI 1.7.1](https://developer.android.com/jetpack/androidx/releases/compose-ui#1.7.1), [BOM и компилятор Compose](https://developer.android.com/develop/ui/compose/bom#why-isnt-the-compose-compiler-library-included-in-the-bom).
+
+Следующая BOM `2024.09.02` поднимает фактически разрешённый AndroidX Collection с 1.4.2 до 1.4.4. Более новые ветки Compose 1.8–1.9 требуют Collection 1.5.0, а 1.10–1.11 требуют Lifecycle ViewModel 2.9.2. BOM `2026.08.00`–`2026.12.00` содержат Compose UI с требованием compileSdk 37 или 37.1. Последняя `2026.12.00` включает UI, Foundation, Runtime и UI Test 1.13.1, Material3 1.5.0 и icons 1.7.8. [Метаданные стабильных BOM](https://dl.google.com/dl/android/maven2/androidx/compose/compose-bom/maven-metadata.xml), [Runtime 1.7.2](https://dl.google.com/dl/android/maven2/androidx/compose/runtime/runtime-android/1.7.2/runtime-android-1.7.2.module), [Compose UI 1.12](https://developer.android.com/jetpack/androidx/releases/compose-ui#1.12).
+
+| Параметр | До | После |
+| --- | --- | --- |
+| Compose BOM | 2024.09.00 | 2024.09.01 |
+| AGP / Gradle | 9.1.1 / 9.3.1 | 9.1.1 / 9.3.1 |
+| Kotlin / Compose Compiler | 2.2.10 / 2.2.10 | 2.2.10 / 2.2.10 |
+| compileSdk / minSdk / targetSdk | 36.1 / 24 / 36 | 36.1 / 24 / 36 |
+| Версия приложения / desugar_jdk_libs | 1.0.3 / 4 · 2.1.5 | 1.0.3 / 4 · 2.1.5 |
+| Разрешённые UI, Foundation, icons core и extended | 1.7.0 | 1.7.1 |
+| Разрешённые UI Test и UI Test JUnit4 | 1.7.0 | 1.7.1 |
+| Разрешённый Runtime | 1.7.1 | 1.7.1 |
+| Разрешённый Material3 | 1.3.0 | 1.3.0 |
+| Разрешённые Activity Compose / Lifecycle / Core KTX / Collection | 1.10.1 / 2.8.7 / 1.18.0 / 1.4.2 | 1.10.1 / 2.8.7 / 1.18.0 / 1.4.2 |
+| `unit`, JVM и Robolectric 4.16.1 | 471 сценарий, 470 прошли, 1 пропущен | 471 сценарий, 470 прошли, 1 пропущен |
+| `android`, компиляция и lintDebug | Успешно, 0 ошибок, 27 предупреждений | Успешно, 0 ошибок, 27 предупреждений |
+| `release`, lintRelease и assembleRelease | Успешно, 0 ошибок, 27 предупреждений | Успешно, 0 ошибок, 27 предупреждений |
+| Размер unsigned release APK | 1 626 750 байт | 1 626 750 байт (0,00%) |
+
+Сравнены `debugRuntimeClasspath`, `releaseRuntimeClasspath`, `debugUnitTestRuntimeClasspath` и `debugAndroidTestRuntimeClasspath`. Все зависимости разрешились. В графах приложения и JVM-тестов изменились только версии Compose. В графе Android-тестов дополнительно исчез `kotlin-stdlib-common`. Версия `kotlin-stdlib` в нём осталась 2.2.10. Runtime 1.7.1 выбирался Gradle уже на исходной BOM.
+
+В lintDebug и lintRelease до и после по 27 предупреждений (`AndroidGradlePluginVersion` 2, `GradleDependency` 8, `NewerVersionAvailable` 5, `ApplySharedPref` 1, `RedundantLabel` 1, `UnusedResources` 7, `UseKtx` 3). В XML изменилась только установленная версия в предупреждении о Compose BOM. Для сравнения использованы запуски Lint с доступом к репозиториям.
+
+Версии из предупреждений Lint для отдельной очереди обновлений
+
+- `AndroidGradlePluginVersion` предлагает Gradle 9.9.3 и AGP 9.5.3.
+- `GradleDependency` предлагает Core KTX 1.19.1, Lifecycle 2.11.1 (runtime-ktx, viewmodel-compose, runtime-compose), Activity Compose 1.13.0, BOM 2026.12.00 и AndroidX Test Core и Runner 1.7.0.
+- `NewerVersionAvailable` предлагает плагин Compose для Kotlin 2.5.0, Coroutines 1.11.0 (test, android, core) и Robolectric 4.18.1.
+
+Перед выбором версий для такой очереди следует сверить SDK, требования транзитивных AndroidX-библиотек и совместимость тестовой среды.
+
+Оба APK собраны без подписи с одинаковыми настройками R8 и упаковки. В APK изменились DEX, профиль ART и файлы версий Compose. Манифесты и разрешения совпадают, minSdk 24 и targetSdk 36 подтверждены `aapt2`.
+
+В исходном запуске Gradle использовал актуальный результат JVM и Robolectric (`UP-TO-DATE`). Ожидаемый пропуск в обычном прогоне относится к opt-in тесту `StoreScreenshotsTest`. Снимки проверок и логи сохранены локально в `build/exp-09/before/` и `build/exp-09/after/`.
+
+После смены BOM обязательны визуальная сверка EXP-10, ручная проверка на реальном устройстве и повторная проверка сборки перед публикацией. Повторяемость release-сборки в EXP-09 не проверялась. Ручная проверка на устройстве ещё не проводилась.
+
 ## F-Droid
 
 `metadata/io.github.volmir.personalfinance.yml` сохраняет опубликованную `1.0.2 / 3`. Запись новой сборки добавляется после публикации и проверки подписанного APK с полным SHA окончательного релизного коммита. Ссылку `.fdroid.yml` на будущий тег нельзя считать готовой к сборке F-Droid до создания этого тега.
