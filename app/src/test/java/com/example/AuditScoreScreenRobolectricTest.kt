@@ -245,6 +245,23 @@ class AuditScoreScreenRobolectricTest {
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
             .assertHeightIsAtLeast(48.dp)
             .assertIsDisplayed()
+        val summaryText = FinancialAssessmentSummaryGenerator.generate(metrics.scores, input, metrics, lang).text
+        fun textStart(node: androidx.compose.ui.test.SemanticsNodeInteraction): Float {
+            val layouts = mutableListOf<TextLayoutResult>()
+            val action = node.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action
+            checkNotNull(action).invoke(layouts)
+            val bounds = node.getUnclippedBoundsInRoot()
+            return bounds.left.value + checkNotNull(layouts.firstOrNull()).getLineLeft(0) /
+                composeRule.density.density
+        }
+        val methodologyTextStart = textStart(toggle) + 8f
+        val summaryTextStart = textStart(
+            composeRule.onNode(hasAnyAncestor(hasTestTag(headerTag)) and hasText(summaryText), useUnmergedTree = true)
+        )
+        assertTrue(
+            "Methodology and summary text should start within 1dp: $methodologyTextStart vs $summaryTextStart",
+            kotlin.math.abs(methodologyTextStart - summaryTextStart) <= 1f
+        )
         assertEquals(strings.metricCardExpand, toggle.fetchSemanticsNode().config[SemanticsActions.OnClick].label)
         toggle.performClick()
         assertEquals(strings.metricCardCollapse, toggle.fetchSemanticsNode().config[SemanticsActions.OnClick].label)

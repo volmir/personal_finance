@@ -497,7 +497,9 @@ private fun AssessmentMethodology(expanded: Boolean, onToggle: () -> Unit) {
             text = strings.assessmentMethodologyTitle,
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.weight(1f)
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = 8.dp)
         )
         Icon(
             imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
