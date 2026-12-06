@@ -16,7 +16,7 @@ The user enters:
 - expected nominal return, inflation, and the capital-gains tax rate;
 - birth date and the life-expectancy age through which the projection runs.
 
-Expandable guidance with category examples is available for income, expenses, assets, liabilities, investments, and planning-horizon parameters. The reserve uses liquid assets by default on new installations. The emergency-fund toggle adds financial assets to the reserve, and existing installations keep their reserve setting after updates. The initial form contains demonstration values identified in the code as US averages; these are a starting example, not an assessment of the user or local statistics.
+Expandable guidance with category examples is available for income, expenses, assets, liabilities, investments, and planning-horizon parameters. The reserve uses liquid assets by default on new installations. The emergency-fund toggle adds financial assets to the reserve, and existing installations keep their reserve setting after updates. Older installations without a saved setting continue to include financial assets. The initial form contains demonstration values identified in the code as US averages; these are a starting example, not an assessment of the user or local statistics.
 
 Users can choose among 13 currency symbols: `$`, `€`, `₽`, `₴`, `₸`, `Br`, `֏`, `£`, `¥`, `CHF`, `C$`, `A$`, `₹`. The selection changes the displayed symbol without converting amounts or using exchange rates.
 
@@ -61,6 +61,8 @@ The working version scores nine indicators on a 0–10 integer scale. Eight cont
 
 Both budget indicators use the savings rate scale when income and cash flow are positive. Their combined 25% weight reflects a single aspect of the budget. The audit text and ✅ still indicate a surplus when the cash flow card is neutral.
 
+Net worth scores 0 below zero and 5 at zero. With positive net worth and positive assets, the score is 6 below a 55% share of assets, then 7, 8, 9 and 10 starting at 55%, 70%, 85% and 95%, respectively.
+
 Real return receives a separate forecast rating with zero weight. Each group averages the available component scores using their weights. The group keeps its original weight unless all its components are unavailable, in which case the total is normalized over the remaining groups. Coverage is the sum of the original weights of the available components. The total requires at least 75% coverage. The app checks for zero income, expenses, assets and liabilities together first, then for a lack of scorable groups, then for coverage below 75%. The minimum is a product rule without scientific validation. Partial and full assessments are comparable only as a rough guide. See the [assessment methodology](docs/financial-assessment-methodology.md).
 
 With positive expenses, CFS stages follow inclusive lower and exclusive upper bounds. The CFS and reserve scores are unavailable when expenses are zero.
@@ -77,7 +79,9 @@ With positive expenses, CFS stages follow inclusive lower and exclusive upper bo
 
 Negative net worth or liabilities without assets caps the total at 6.0. The total is rounded HALF_UP to one decimal. Its color is red below 3.5, yellow from 3.5 to below 7.0, and green from 7.0, with the excellent rating starting at 8.5. Component scores use red for 0–4, yellow for 5–7, and green for 8–10. The audit groups use each metric's qualitative status from the shared evaluator.
 
-The top-bar badge and audit gauge share the same total. Each audit card shows its own score or explains its unavailability. The screen shows coverage for a partial total. When coverage is insufficient, it shows both the actual and minimum percentages. It groups unavailable indicators in their own section when present. The methodology, model assumptions and disclaimer expand independently.
+The top-bar badge and audit gauge share the same total. Each audit card shows its own score or explains its unavailability. The screen shows coverage for a partial total. When the total is unavailable, the gauge is hidden and the badge is neutral. For insufficient coverage, the screen shows both the actual and minimum percentages. It groups unavailable indicators in their own section when present. The methodology, model assumptions and disclaimer expand independently.
+
+The store screenshots use the initial demo profile as of 2026-11-02. It shows a complete assessment of 6.2 out of 10 and a $15,000 reserve, covering 3.125 months of expenses and displayed as 3.12 months in English. See the [fixed-date calculation](docs/release-prep-1.0.3.md#exp-10-финальная-сверка--06122026).
 
 Three reports use base inputs and Android's share menu.
 
@@ -112,6 +116,8 @@ This is an estimate of the tax on gains used to fund future expenses. It ignores
 **Time to FIRE** is the first point at which the projected position is nonnegative and covers the target. The model checks from today in 0.01-year steps and excludes the end of the horizon. The horizon is life expectancy minus current age, using full years. If no point qualifies, FIRE is unreachable and the chart continues accumulation without a retirement marker. A crossing between grid points may be missed.
 
 FIRE durations and projected retirement ages are displayed to tenths of a year without trailing zeros. A small positive time that rounds to zero has a separate label. The simulation has a pinned three-row comparison with the base time, retirement age and time change, plus an active-change count and reset control.
+
+Target capital in the app and export, along with capital amounts on the chart axis, selected points and accessibility descriptions, are rounded HALF_UP to whole currency units. The FIRE calculation keeps its full precision.
 
 **Three simulator sliders** adjust monthly savings/income, expenses, and the real-return adjustment. Changes apply to a separate "What if?" calculation without overwriting the original financial inputs. Slider state is bounded after input changes, scenario changes, and restoration from local storage. Return adjustments respect the nominal-return limits at the selected inflation rate. Metrics, Audit, and exported reports use the base calculation; the FIRE tab shows the simulation while it is active.
 
