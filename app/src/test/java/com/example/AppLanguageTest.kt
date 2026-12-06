@@ -78,13 +78,33 @@ class AppLanguageTest {
             assertEquals(4, groups.filter { it.isNotBlank() }.toSet().size)
 
             val cap = Formatters.formatScore(FinancialMetricEvaluator.ASSESSMENT_SCORE_CAP, language)
-            val body = strings.assessmentMethodologyBody(cap)
+            val body = strings.assessmentMethodologyBody(cap, FinancialMetricEvaluator.MIN_ASSESSMENT_COVERAGE_PERCENT)
             for (fragment in fragments.subList(1, 5) + listOf("0", "10", cap, "Fidelity", "FIRE")) {
                 assertTrue("$language methodology must contain '$fragment'", body.contains(fragment))
             }
             val zeroExpenses = fragments.last()
             assertTrue(strings.metricUnavailableWithoutExpenses.contains(zeroExpenses))
             assertTrue(strings.metricEmergencyFundNotAssessed.contains(zeroExpenses))
+        }
+    }
+
+    @Test
+    fun assessmentCoverageThresholdIsLocalized() {
+        val expected = mapOf(
+            AppLanguage.RU to ("Покрытие: 50%. Минимально необходимое — 75%." to "от 75% включительно"),
+            AppLanguage.EN to ("Coverage: 50%. Minimum required: 75%." to "at least 75% coverage"),
+            AppLanguage.DE to ("Abdeckung: 50 %. Erforderliches Minimum: 75 %." to "mindestens 75 %"),
+            AppLanguage.FR to ("Couverture : 50 %. Minimum requis : 75 %." to "au moins 75 %"),
+            AppLanguage.IT to ("Copertura: 50%. Minimo richiesto: 75%." to "almeno il 75%"),
+            AppLanguage.ES to ("Cobertura: 50 %. Mínimo necesario: 75 %." to "al menos el 75 %")
+        )
+        val minimum = FinancialMetricEvaluator.MIN_ASSESSMENT_COVERAGE_PERCENT
+        for ((language, messages) in expected) {
+            val (coverage, methodology) = messages
+            val strings = getAppStrings(language)
+            val cap = Formatters.formatScore(FinancialMetricEvaluator.ASSESSMENT_SCORE_CAP, language)
+            assertEquals(language.name, coverage, strings.auditInsufficientAssessmentCoverage(50, minimum))
+            assertTrue(language.name, strings.assessmentMethodologyBody(cap, minimum).contains(methodology))
         }
     }
 

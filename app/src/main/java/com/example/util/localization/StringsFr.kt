@@ -400,6 +400,7 @@ val StringsFr: AppStrings = object : AppStrings {
     override val auditorOpinionTitle: String = "Avis de l'Auditeur"
     override val auditorOpinionSubtitle: (count: Int) -> String = { count -> "Indicateurs de l’audit : $count" }
     override val auditAssessmentCoverage: (coverage: Int) -> String = { coverage -> "Évaluation incomplète · $coverage % des pondérations initiales prises en compte. Les indicateurs indisponibles figurent ci-dessous." }
+    override val auditInsufficientAssessmentCoverage: (coverage: Int, minimum: Int) -> String = { coverage, minimum -> "Couverture : $coverage %. Minimum requis : $minimum %." }
     override val assessmentMethodologyTitle: String = "Méthode de calcul"
     override val assessmentMethodologyIndicatorLabel: String = "Indicateur"
     override val assessmentMethodologyWeightLabel: String = "Poids"
@@ -409,11 +410,11 @@ val StringsFr: AppStrings = object : AppStrings {
     override val assessmentGroupCapital: String = "Patrimoine"
     override val metricUnavailableWithoutExpenses: String = "Indisponible si les dépenses sont nulles"
     override val metricEmergencyFundNotAssessed: String = "Si les dépenses sont nulles, on ne peut pas évaluer si la réserve suffit."
-    override val assessmentMethodologyBody: (cap: String) -> String = { cap ->
+    override val assessmentMethodologyBody: (cap: String, minimumCoverage: Int) -> String = { cap, minimumCoverage ->
         """
         Les indicateurs reçoivent des notes entières de 0 à 10. La note globale est arrondie à une décimale. Certains indicateurs sont corrélés, comme la réserve et les mois de dépenses couverts, ou les mesures de dette et de patrimoine.
 
-        La moyenne pondérée d’un groupe exclut les indicateurs indisponibles. Le groupe conserve son poids. Si un groupe entier est indisponible, la note globale est recalculée avec les poids des groupes restants. La couverture est la part des poids initiaux des indicateurs disponibles. Les notes complètes et partielles ne sont comparables qu’à titre indicatif.
+        La moyenne pondérée d’un groupe exclut les indicateurs indisponibles. Le groupe conserve son poids. Si un groupe entier est indisponible, la note globale est recalculée avec les poids des groupes restants. La couverture est la part des poids initiaux des indicateurs disponibles. La note globale exige une couverture d’au moins $minimumCoverage %. Les notes complètes et partielles ne sont comparables qu’à titre indicatif.
 
         Le patrimoine net négatif ou les dettes sans actifs plafonnent la note globale à $cap.
 

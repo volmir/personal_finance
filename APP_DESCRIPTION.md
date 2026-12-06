@@ -61,7 +61,7 @@ The working version scores nine indicators on a 0–10 integer scale. Eight cont
 
 Both budget indicators use the savings rate scale when income and cash flow are positive. Their combined 25% weight reflects a single aspect of the budget. The audit text and ✅ still indicate a surplus when the cash flow card is neutral.
 
-Real return receives a separate forecast rating with zero weight. Each group averages the available component scores using their weights. The group keeps its original weight unless all its components are unavailable, in which case the total is normalized over the remaining groups. Coverage is the sum of the original weights of the available components. The total is unavailable when income, expenses, assets and liabilities are all zero or when no group is available. See the [assessment methodology](docs/financial-assessment-methodology.md).
+Real return receives a separate forecast rating with zero weight. Each group averages the available component scores using their weights. The group keeps its original weight unless all its components are unavailable, in which case the total is normalized over the remaining groups. Coverage is the sum of the original weights of the available components. The total requires at least 75% coverage. The app checks for zero income, expenses, assets and liabilities together first, then for a lack of scorable groups, then for coverage below 75%. The minimum is a product rule without scientific validation. Partial and full assessments are comparable only as a rough guide. See the [assessment methodology](docs/financial-assessment-methodology.md).
 
 With positive expenses, CFS stages follow inclusive lower and exclusive upper bounds. The CFS and reserve scores are unavailable when expenses are zero.
 
@@ -77,13 +77,13 @@ With positive expenses, CFS stages follow inclusive lower and exclusive upper bo
 
 Negative net worth or liabilities without assets caps the total at 6.0. The total is rounded HALF_UP to one decimal. Its color is red below 3.5, yellow from 3.5 to below 7.0, and green from 7.0, with the excellent rating starting at 8.5. Component scores use red for 0–4, yellow for 5–7, and green for 8–10. The audit groups use each metric's qualitative status from the shared evaluator.
 
-The top-bar badge and audit gauge share the same total. Each audit card shows its own score or explains its unavailability. The screen shows coverage when the total is partial and groups unavailable indicators in their own section when present. The methodology, model assumptions and disclaimer expand independently.
+The top-bar badge and audit gauge share the same total. Each audit card shows its own score or explains its unavailability. The screen shows coverage for a partial total. When coverage is insufficient, it shows both the actual and minimum percentages. It groups unavailable indicators in their own section when present. The methodology, model assumptions and disclaimer expand independently.
 
 Three reports use base inputs and Android's share menu.
 
-- **Export assessment** includes the total or its unavailability, the brief conclusion, coverage for a partial total, the nine individual scores and metric values where available, and the FIRE timing estimate.
+- **Export assessment** includes the total or its unavailability, the brief conclusion, coverage for a partial total or actual and required coverage when insufficient, the nine individual scores and metric values where available, and the FIRE timing estimate.
 - **Export financial audit** includes the qualitative conclusion and explanations for all nine indicators, including unavailable indicators and forecast real return. It omits scoring numbers, weights and the coverage percentage.
-- **Export results** includes inputs, metrics, the assessment with nine scores and coverage for a partial total, and the FIRE section.
+- **Export results** includes inputs, metrics, the assessment with nine scores and coverage for a partial total or actual and required coverage when insufficient, and the FIRE section.
 
 ### 4. FIRE & "What if?"
 

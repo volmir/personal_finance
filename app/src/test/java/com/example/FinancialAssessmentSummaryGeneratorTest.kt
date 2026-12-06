@@ -525,21 +525,43 @@ class FinancialAssessmentSummaryGeneratorTest {
     }
 
     @Test
-    fun `unavailable indicators and zero expenses do not become risks`() {
+    fun `unavailable capital indicators are not candidates in an otherwise available assessment`() {
+        val cases = listOf(
+            components(debtRatio = 9, netWorth = 7, fidelity = null) to 90,
+            components(debtRatio = 9, netWorth = 7, cfs = null) to 75
+        )
+        for ((components, coverage) in cases) {
+            val generated = summary(
+                result(components = components, totalScore = 6.0, coveragePercent = coverage),
+                facts = facts(netWorth = 100_000.0, totalAssets = 100_000.0, liabilities = 0.0)
+            )
+
+            assertEquals(listOf(FinancialAssessmentId.DEBT_RATIO), generated.strengths.map { it.id })
+            assertEquals("задолженность отсутствует", generated.strengths.single().text)
+            assertTrue(generated.risks.isEmpty())
+            assertFalse(generated.strengths.any { it.id == FinancialAssessmentId.FIDELITY })
+            assertFalse(generated.risks.any { it.id == FinancialAssessmentId.FIDELITY })
+            assertFalse(generated.risks.any { it.id == FinancialAssessmentId.CFS })
+        }
+    }
+
+    @Test
+    fun `zero expenses and insufficient coverage do not yield strengths or risks`() {
         val generated = summary(
             result(
                 components = components(
-                    cashFlow = null,
-                    savingsRate = null,
+                    cashFlow = 10,
+                    savingsRate = 10,
                     emergencyFund = null,
                     safetyMonths = null,
                     debtRatio = 9,
                     netWorth = 7,
-                    fidelity = null,
+                    fidelity = 5,
                     cfs = null
                 ),
-                totalScore = 6.0,
-                coveragePercent = 15
+                totalScore = null,
+                coveragePercent = 50,
+                unavailableReason = FinancialAssessmentUnavailableReason.INSUFFICIENT_COVERAGE
             ),
             facts = facts(
                 cashFlow = 6_000.0,
@@ -551,12 +573,9 @@ class FinancialAssessmentSummaryGeneratorTest {
             )
         )
 
-        assertEquals(listOf(FinancialAssessmentId.DEBT_RATIO), generated.strengths.map { it.id })
-        assertEquals("задолженность отсутствует", generated.strengths.single().text)
+        assertFalse(generated.isAvailable)
+        assertTrue(generated.strengths.isEmpty())
         assertTrue(generated.risks.isEmpty())
-        assertFalse(generated.strengths.any { it.id == FinancialAssessmentId.FIDELITY })
-        assertFalse(generated.risks.any { it.id == FinancialAssessmentId.FIDELITY })
-        assertFalse(generated.risks.any { it.id == FinancialAssessmentId.CFS })
     }
 
     @Test
@@ -734,10 +753,10 @@ class FinancialAssessmentSummaryGeneratorTest {
                     debtRatio = 3,
                     netWorth = 7,
                     fidelity = null,
-                    cfs = null
+                    cfs = 7
                 ),
                 totalScore = 6.0,
-                coveragePercent = 60
+                coveragePercent = 90
             )
         )
 
@@ -747,7 +766,7 @@ class FinancialAssessmentSummaryGeneratorTest {
             generated.notes
         )
         assertTrue(generated.text.contains("Оценка неполная"))
-        assertFalse(generated.text.contains("60"))
+        assertFalse(generated.text.contains("90"))
         assertFalse(generated.text.any { it.isDigit() })
     }
 

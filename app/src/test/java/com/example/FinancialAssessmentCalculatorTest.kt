@@ -10,6 +10,7 @@ import com.example.domain.model.FinancialAssessmentComponent
 import com.example.domain.model.FinancialAssessmentComponents
 import com.example.domain.model.FinancialAssessmentGroup
 import com.example.domain.model.FinancialAssessmentId
+import com.example.domain.model.FinancialAssessmentUnavailableReason
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -648,8 +649,14 @@ class FinancialAssessmentCalculatorTest {
         assertNull(scores.components.scoreOf(FinancialAssessmentId.SAFETY_MONTHS))
         assertNull(scores.components.scoreOf(FinancialAssessmentId.CFS))
         assertEquals(50, scores.coveragePercent)
-        // Доля капитала около 46% даёт 6 баллов, вклад группы долга уменьшается на 0,05.
-        assertEquals(5.9, scores.totalScore!!, 0.0)
+        assertTrue(metrics.isFidelityAvailable)
+        assertEquals(3, scores.components.scoreOf(FinancialAssessmentId.FIDELITY))
+        // При покрытии 50% прежний итог 5,9 недоступен.
+        assertEquals(FinancialAssessmentUnavailableReason.INSUFFICIENT_COVERAGE, scores.unavailableReason)
+        assertNull(scores.rawScore)
+        assertNull(scores.totalScore)
+        assertNull(scores.overallStatus)
+        assertTrue(scores.capReasons.isEmpty())
 
         for (input in listOf(source.copy(monthlyExpenses = 0.5), source.copy(currencySymbol = "€"))) {
             val available = FinanceCalculator.calculate(input, today = fixedToday).scores

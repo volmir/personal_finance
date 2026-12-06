@@ -34,6 +34,7 @@ import com.example.domain.FinancialMetricEvaluator
 import com.example.domain.ProjectionEngine
 import com.example.domain.ProjectionParams
 import com.example.domain.model.AuditIndicatorStatus
+import com.example.domain.model.FinancialAssessmentUnavailableReason
 import com.example.ui.screens.InputDataScreen
 import com.example.ui.screens.MetricsScreen
 import com.example.ui.theme.MyApplicationTheme
@@ -373,8 +374,9 @@ class FinancialConsistencyIntegrationTest {
         cases.forEach { (label, input) ->
             viewModel.resetSimulation()
             viewModel.updateInputData { input }
-            assertFiniteAndCoherent(viewModel.metrics.value, viewModel.trajectory.value, label)
-            assertFiniteAndCoherent(viewModel.simulatedMetrics.value, viewModel.simulatedTrajectory.value, label)
+            val expectTotalScore = label != "zero expenses"
+            assertFiniteAndCoherent(viewModel.metrics.value, viewModel.trajectory.value, label, expectTotalScore)
+            assertFiniteAndCoherent(viewModel.simulatedMetrics.value, viewModel.simulatedTrajectory.value, label, expectTotalScore)
             assertEquals("$label baseline matches no-op simulation", viewModel.metrics.value, viewModel.simulatedMetrics.value)
         }
         assertTrue(viewModel.trajectory.value.isEmpty()) // invalid birth date
@@ -388,8 +390,17 @@ class FinancialConsistencyIntegrationTest {
     private fun assertFiniteAndCoherent(
         metrics: CalculatedMetrics,
         trajectory: List<TrajectoryPoint>,
-        label: String = "case"
+        label: String = "case",
+        expectTotalScore: Boolean = true
     ) {
+        val scores = metrics.scores
+        assertEquals("$label total score availability", expectTotalScore, scores.isAvailable)
+        if (expectTotalScore) {
+            assertTrue("$label total score must be finite", requireNotNull(scores.totalScore).isFinite())
+        } else {
+            assertEquals(50, scores.coveragePercent)
+            assertEquals(FinancialAssessmentUnavailableReason.INSUFFICIENT_COVERAGE, scores.unavailableReason)
+        }
         val values = listOf(
             metrics.cashFlow,
             metrics.savingsRate,
@@ -410,7 +421,6 @@ class FinancialConsistencyIntegrationTest {
             metrics.capitalGainsTaxPercent,
             metrics.effectiveCapitalGainsTaxRate,
             metrics.capitalGainsGainSharePercent,
-            requireNotNull(metrics.scores.totalScore),
             metrics.fidelityRatio,
             metrics.fidelityPercent
         )

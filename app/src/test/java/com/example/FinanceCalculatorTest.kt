@@ -173,6 +173,10 @@ class FinanceCalculatorTest {
         }
         assertEquals(6.7, requireNotNull(combinedReserve.scores.totalScore), 0.0)
         assertEquals(6.2, requireNotNull(metrics.scores.totalScore), 0.0)
+        assertEquals(6.2, requireNotNull(metrics.scores.rawScore), 0.0)
+        assertEquals(100, metrics.scores.coveragePercent)
+        assertEquals(com.example.domain.model.AuditIndicatorStatus.NEUTRAL, metrics.scores.overallStatus)
+        assertTrue(metrics.scores.capReasons.isEmpty())
         assertEquals(0.50, requireNotNull(combinedReserve.scores.rawScore) - requireNotNull(metrics.scores.rawScore), 1e-9)
         assertEquals(combinedReserve, metrics.copy(
             emergencyFund = combinedReserve.emergencyFund,

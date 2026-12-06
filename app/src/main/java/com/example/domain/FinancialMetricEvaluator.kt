@@ -319,6 +319,8 @@ object FinancialMetricEvaluator {
     const val CFS_THRESHOLD_STABILITY = 15.0
     const val CFS_THRESHOLD_INDEPENDENCE = 30.0
 
+    const val MIN_ASSESSMENT_COVERAGE_PERCENT = 75
+
     /**
      * Предел итогового балла при отрицательном чистом капитале или долгах без активов.
      */

@@ -402,6 +402,7 @@ val StringsRu: AppStrings = object : AppStrings {
     override val auditorOpinionTitle: String = "Аудиторское заключение"
     override val auditorOpinionSubtitle: (count: Int) -> String = { count -> "Показатели аудита: $count" }
     override val auditAssessmentCoverage: (coverage: Int) -> String = { coverage -> "Неполная оценка · учтено $coverage% исходных весов. Недоступные показатели указаны ниже." }
+    override val auditInsufficientAssessmentCoverage: (coverage: Int, minimum: Int) -> String = { coverage, minimum -> "Покрытие: $coverage%. Минимально необходимое — $minimum%." }
     override val assessmentMethodologyTitle: String = "Методика расчёта"
     override val assessmentMethodologyIndicatorLabel: String = "Показатель"
     override val assessmentMethodologyWeightLabel: String = "Вес"
@@ -411,11 +412,11 @@ val StringsRu: AppStrings = object : AppStrings {
     override val assessmentGroupCapital: String = "Капитал"
     override val metricUnavailableWithoutExpenses: String = "Недоступно при нулевых расходах"
     override val metricEmergencyFundNotAssessed: String = "Достаточность резерва не оценена при нулевых расходах."
-    override val assessmentMethodologyBody: (cap: String) -> String = { cap ->
+    override val assessmentMethodologyBody: (cap: String, minimumCoverage: Int) -> String = { cap, minimumCoverage ->
         """
         Баллы показателей — целые от 0 до 10. Итог округляется до одного десятичного знака. Некоторые показатели связаны между собой: например, резерв и запас месяцев, показатели долга и капитала.
 
-        Недоступные показатели исключаются из взвешенного среднего внутри группы, её вес сохраняется. Если недоступна вся группа, итог пересчитывается по весам оставшихся групп. Покрытие — доля исходных весов доступных показателей. Сравнение полной и неполной оценок условно.
+        Недоступные показатели исключаются из взвешенного среднего внутри группы, её вес сохраняется. Если недоступна вся группа, итог пересчитывается по весам оставшихся групп. Покрытие — доля исходных весов доступных показателей. Итог доступен при покрытии от $minimumCoverage% включительно. Сравнение полной и неполной оценок условно.
 
         При отрицательном чистом капитале или долгах без активов итог ограничен сверху $cap.
 

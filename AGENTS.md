@@ -48,6 +48,7 @@ Personal Finance & FIRE Audit — offline Android app (Kotlin, Jetpack Compose, 
 - FIRE rules, including its distinct starting position, tax estimate, scenarios, dynamics, search contract and trajectory, are specified in [the FIRE model methodology](docs/fire-model-methodology.md). FIRE is not required to equal Fidelity; Fidelity retains its existing formula.
 - Net worth status rule (`>= 70% of positive assets` is positive, matching debt `<= 30%`) lives in `FinancialMetricEvaluator` and is used on Input, Metrics and Audit.
 - Комплексная оценка в рабочей 1.0.3 использует девять показателей: восемь с весами в четырёх группах и реальную доходность как отдельный параметр прогноза. Доступность, нормализация, покрытие, cap, статусы и три экспорта закреплены в [методике финансовой оценки](docs/financial-assessment-methodology.md). Опубликованная v1.0.2 использует прежнюю методику. В FA-* не менять остальные frozen decisions из этого раздела.
+- По EXP-11 итог комплексной оценки доступен при покрытии от 75% включительно. Причины недоступности проверяются в порядке `ALL_ZERO_INPUT`, `NO_AVAILABLE_GROUPS`, `INSUFFICIENT_COVERAGE`. Порог задан продуктовым решением без научной валидации. Сравнение неполного итога с полным условно.
 - Yen (¥) amounts are shown and entered as whole numbers.
 - Simulation badge in the FIRE hero card sits to the right of "До пенсии осталось", only while simulating.
 - The simulator never changes the saved base input; the Audit and export always use base metrics.

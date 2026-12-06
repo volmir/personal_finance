@@ -416,10 +416,12 @@ class FinancialAssessmentProfilesTest {
             expected = ExpectedAssessment(
                 scores = listOf(10, 10, null, null, 10, 10, 4, null, 10),
                 groups = listOf(10.0, null, 10.0, 4.0),
-                rawScore = 7.2,
-                totalScore = 7.2,
+                // Прежний итог 7,2 недоступен при покрытии 50%.
+                rawScore = null,
+                totalScore = null,
                 coverage = 50,
-                status = AuditIndicatorStatus.POSITIVE
+                unavailableReason = FinancialAssessmentUnavailableReason.INSUFFICIENT_COVERAGE,
+                status = null
             ),
             fireStatus = FireStatus.REACHED_NOW
         ),
@@ -610,6 +612,26 @@ class FinancialAssessmentProfilesTest {
         assertEquals(15, result.coveragePercent)
         assertEquals(10, result.components.components.single { it.id.stableId == "debt_ratio" }.score)
         assertEquals(5, result.components.components.single { it.id.stableId == "net_worth" }.score)
+    }
+
+    @Test
+    fun `liquid assets without a budget keep debt and net worth scores but have no total`() {
+        val input = input(age = 35, income = 0.0, expenses = 0.0, liquid = 100.0, financial = 0.0, property = 0.0, liabilities = 0.0)
+        val metrics = FinanceCalculator.calculate(input, today = fixedToday)
+        val result = metrics.scores
+
+        assertEquals(15, result.coveragePercent)
+        assertEquals(FinancialAssessmentUnavailableReason.INSUFFICIENT_COVERAGE, result.unavailableReason)
+        assertFalse(result.isAvailable)
+        assertNull(result.rawScore)
+        assertNull(result.totalScore)
+        assertNull(result.overallStatus)
+        assertTrue(result.capReasons.isEmpty())
+        assertEquals(listOf(null, null, null, null, 10, 10, null, null, 10), result.components.components.map { it.score })
+        assertEquals(listOf(null, null, 10.0, null), result.groups.map { it.score })
+        assertEquals(FireStatus.REACHED_NOW, metrics.fireStatus)
+        assertEquals(0.0, metrics.yearsToRetirement, 0.0)
+        assertEquals(0.0, metrics.retirementTargetCapital, 0.0)
     }
 
     @Test

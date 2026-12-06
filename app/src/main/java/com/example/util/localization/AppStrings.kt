@@ -1,7 +1,10 @@
 package com.example.util.localization
 
 import androidx.compose.runtime.compositionLocalOf
+import com.example.domain.FinancialMetricEvaluator
 import com.example.domain.model.FinancialAssessmentId
+import com.example.domain.model.FinancialAssessmentResult
+import com.example.domain.model.FinancialAssessmentUnavailableReason
 import com.example.util.Formatters
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
@@ -219,6 +222,7 @@ interface AppStrings {
     val auditorOpinionTitle: String
     val auditorOpinionSubtitle: (count: Int) -> String
     val auditAssessmentCoverage: (coverage: Int) -> String
+    val auditInsufficientAssessmentCoverage: (coverage: Int, minimum: Int) -> String
     val assessmentMethodologyTitle: String
     val assessmentMethodologyIndicatorLabel: String
     val assessmentMethodologyWeightLabel: String
@@ -237,7 +241,7 @@ interface AppStrings {
     val assessmentGroupReserve: String
     val assessmentGroupDebt: String
     val assessmentGroupCapital: String
-    val assessmentMethodologyBody: (cap: String) -> String
+    val assessmentMethodologyBody: (cap: String, minimumCoverage: Int) -> String
     val metricUnavailableWithoutExpenses: String
     val metricEmergencyFundNotAssessed: String
     val auditUnavailableSection: (count: Int) -> String
@@ -612,6 +616,16 @@ interface AppStrings {
     val assessmentSummaryRiskDebtRatio: String
     val assessmentSummaryRiskFidelity: String
     val assessmentSummaryRiskCfs: String
+}
+
+fun AppStrings.assessmentCoverageExplanation(result: FinancialAssessmentResult): String? = when {
+    result.unavailableReason == FinancialAssessmentUnavailableReason.INSUFFICIENT_COVERAGE ->
+        auditInsufficientAssessmentCoverage(
+            result.coveragePercent,
+            FinancialMetricEvaluator.MIN_ASSESSMENT_COVERAGE_PERCENT
+        )
+    result.isAvailable && result.isIncomplete -> auditAssessmentCoverage(result.coveragePercent)
+    else -> null
 }
 
 fun getAppStrings(language: AppLanguage): AppStrings {

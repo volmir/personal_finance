@@ -400,6 +400,7 @@ val StringsEs: AppStrings = object : AppStrings {
     override val auditorOpinionTitle: String = "Dictamen del Auditor"
     override val auditorOpinionSubtitle: (count: Int) -> String = { count -> "Indicadores de la auditoría: $count" }
     override val auditAssessmentCoverage: (coverage: Int) -> String = { coverage -> "Evaluación incompleta · se ha tenido en cuenta el $coverage % de los pesos originales. Los indicadores no disponibles se muestran abajo." }
+    override val auditInsufficientAssessmentCoverage: (coverage: Int, minimum: Int) -> String = { coverage, minimum -> "Cobertura: $coverage %. Mínimo necesario: $minimum %." }
     override val assessmentMethodologyTitle: String = "Método de cálculo"
     override val assessmentMethodologyIndicatorLabel: String = "Indicador"
     override val assessmentMethodologyWeightLabel: String = "Peso"
@@ -409,11 +410,11 @@ val StringsEs: AppStrings = object : AppStrings {
     override val assessmentGroupCapital: String = "Patrimonio"
     override val metricUnavailableWithoutExpenses: String = "No disponible si los gastos son cero"
     override val metricEmergencyFundNotAssessed: String = "Si los gastos son cero, no se puede evaluar si la reserva es suficiente."
-    override val assessmentMethodologyBody: (cap: String) -> String = { cap ->
+    override val assessmentMethodologyBody: (cap: String, minimumCoverage: Int) -> String = { cap, minimumCoverage ->
         """
         Los indicadores reciben puntuaciones enteras de 0 a 10. La puntuación global se redondea a un decimal. Algunos indicadores están correlacionados, como la reserva y los meses de gastos cubiertos, o los indicadores de deuda y patrimonio.
 
-        La media ponderada de cada grupo excluye los indicadores no disponibles y el grupo conserva su peso. Si falta un grupo entero, se recalcula la puntuación con los pesos de los grupos restantes. La cobertura es la proporción de los pesos originales de los indicadores disponibles. Las puntuaciones completas y parciales solo son comparables de forma orientativa.
+        La media ponderada de cada grupo excluye los indicadores no disponibles y el grupo conserva su peso. Si falta un grupo entero, se recalcula la puntuación con los pesos de los grupos restantes. La cobertura es la proporción de los pesos originales de los indicadores disponibles. La puntuación global requiere una cobertura de al menos el $minimumCoverage %. Las puntuaciones completas y parciales solo son comparables de forma orientativa.
 
         Con patrimonio neto negativo o deudas sin activos, la puntuación global se limita a $cap.
 

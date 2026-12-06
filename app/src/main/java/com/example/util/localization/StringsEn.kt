@@ -400,6 +400,7 @@ val StringsEn: AppStrings = object : AppStrings {
     override val auditorOpinionTitle: String = "Auditor Opinion"
     override val auditorOpinionSubtitle: (count: Int) -> String = { count -> "Audit indicators: $count" }
     override val auditAssessmentCoverage: (coverage: Int) -> String = { coverage -> "Incomplete assessment · $coverage% of original weights covered. Unavailable indicators are listed below." }
+    override val auditInsufficientAssessmentCoverage: (coverage: Int, minimum: Int) -> String = { coverage, minimum -> "Coverage: $coverage%. Minimum required: $minimum%." }
     override val assessmentMethodologyTitle: String = "Scoring methodology"
     override val assessmentMethodologyIndicatorLabel: String = "Indicator"
     override val assessmentMethodologyWeightLabel: String = "Weight"
@@ -409,11 +410,11 @@ val StringsEn: AppStrings = object : AppStrings {
     override val assessmentGroupCapital: String = "Capital"
     override val metricUnavailableWithoutExpenses: String = "Unavailable with zero expenses"
     override val metricEmergencyFundNotAssessed: String = "Reserve adequacy is not assessed when expenses are zero."
-    override val assessmentMethodologyBody: (cap: String) -> String = { cap ->
+    override val assessmentMethodologyBody: (cap: String, minimumCoverage: Int) -> String = { cap, minimumCoverage ->
         """
         Indicator scores are whole numbers from 0 to 10. The overall score is rounded to one decimal place. Some indicators are correlated, such as the reserve and months of expenses covered, or the debt and capital measures.
 
-        Unavailable indicators are excluded from the group's weighted average. The group keeps its weight. If an entire group is unavailable, the score is recalculated using the remaining group weights. Coverage is the share of original weights for available indicators. Full and partial scores are only loosely comparable.
+        Unavailable indicators are excluded from the group's weighted average. The group keeps its weight. If an entire group is unavailable, the score is recalculated using the remaining group weights. Coverage is the share of original weights for available indicators. The overall score requires at least $minimumCoverage% coverage. Full and partial scores are only loosely comparable.
 
         The overall score is capped at $cap for negative net worth or debt without assets.
 

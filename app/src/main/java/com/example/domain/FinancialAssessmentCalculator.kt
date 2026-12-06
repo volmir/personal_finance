@@ -238,6 +238,8 @@ object FinancialAssessmentCalculator {
         val unavailableReason = when {
             input.isAllZero -> FinancialAssessmentUnavailableReason.ALL_ZERO_INPUT
             raw == null -> FinancialAssessmentUnavailableReason.NO_AVAILABLE_GROUPS
+            coveragePercent < FinancialMetricEvaluator.MIN_ASSESSMENT_COVERAGE_PERCENT ->
+                FinancialAssessmentUnavailableReason.INSUFFICIENT_COVERAGE
             else -> null
         }
 

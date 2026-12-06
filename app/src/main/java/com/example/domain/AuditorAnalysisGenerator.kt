@@ -6,9 +6,11 @@ import com.example.data.model.FireStatus
 import com.example.domain.model.FinancialAssessmentComponent
 import com.example.domain.model.FinancialAssessmentId
 import com.example.domain.model.FinancialAssessmentId.*
+import com.example.domain.model.FinancialAssessmentUnavailableReason
 import com.example.util.Formatters
 import com.example.util.localization.AppLanguage
 import com.example.util.localization.AppStrings
+import com.example.util.localization.assessmentCoverageExplanation
 import com.example.util.localization.getAppStrings
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -45,7 +47,9 @@ data class GroupedAuditOpinion(
             appendLine("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
             val summary = FinancialAssessmentSummaryGenerator.generate(metrics.scores, inputData, metrics, lang)
             appendLine(summary.text)
-            if (summary.isIncomplete && !summary.isAvailable) {
+            if (summary.isIncomplete && !summary.isAvailable &&
+                metrics.scores.unavailableReason != FinancialAssessmentUnavailableReason.INSUFFICIENT_COVERAGE
+            ) {
                 appendLine(strings.assessmentSummaryNoteIncomplete)
             }
             appendLine(String.format(Locale.ROOT, strings.auditShareTotalCountLine, assessedCount))
@@ -510,10 +514,9 @@ object AuditorAnalysisGenerator {
         val total = scores.totalScore?.let { strings.scoreSlashOutOfTen(Formatters.formatScore(it, lang)) }
             ?: strings.scoreUnavailable
         appendLine(String.format(Locale.ROOT, strings.exportScoreTotalLine, total))
-        appendLine(FinancialAssessmentSummaryGenerator.generate(scores, inputData, metrics, lang).text)
-        if (scores.isAvailable && scores.isIncomplete) {
-            appendLine(strings.auditAssessmentCoverage(scores.coveragePercent))
-        }
+        val summary = FinancialAssessmentSummaryGenerator.generate(scores, inputData, metrics, lang)
+        appendLine(summary.copy(notes = summary.notes - strings.assessmentSummaryNoteIncomplete).text)
+        strings.assessmentCoverageExplanation(scores)?.let { appendLine(it) }
         for (component in scores.components.components) {
             val title = strings.assessmentIndicatorTitle(component.id)
             val score = component.score?.let { strings.scoreSlashOutOfTen(it.toString()) }

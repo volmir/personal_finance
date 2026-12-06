@@ -105,7 +105,8 @@ enum class FinancialAssessmentCapReason {
 /** Почему итоговый балл недоступен. */
 enum class FinancialAssessmentUnavailableReason {
     ALL_ZERO_INPUT,
-    NO_AVAILABLE_GROUPS
+    NO_AVAILABLE_GROUPS,
+    INSUFFICIENT_COVERAGE
 }
 
 /**

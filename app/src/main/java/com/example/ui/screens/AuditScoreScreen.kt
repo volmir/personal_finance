@@ -71,6 +71,7 @@ import com.example.ui.theme.WarningYellowBg
 import com.example.util.Formatters
 import com.example.util.localization.LocalAppLanguage
 import com.example.util.localization.LocalAppStrings
+import com.example.util.localization.assessmentCoverageExplanation
 import java.text.NumberFormat
 
 @Composable
@@ -85,7 +86,7 @@ fun AuditScoreScreen(
     val scores = metrics.scores
     val totalScore = scores.totalScore
     val summary = FinancialAssessmentSummaryGenerator.generate(scores, inputData, metrics, lang)
-    val showCoverage = totalScore != null && scores.isIncomplete
+    val coverageExplanation = strings.assessmentCoverageExplanation(scores)
     var methodologyExpanded by rememberSaveable { mutableStateOf(false) }
 
     LazyColumn(
@@ -186,10 +187,10 @@ fun AuditScoreScreen(
                         ),
                         modifier = Modifier.padding(horizontal = 8.dp)
                     )
-                    if (showCoverage) {
+                    if (coverageExplanation != null) {
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = strings.auditAssessmentCoverage(scores.coveragePercent),
+                            text = coverageExplanation,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.testTag("audit_assessment_coverage")
@@ -561,7 +562,8 @@ private fun AssessmentMethodology(expanded: Boolean, onToggle: () -> Unit) {
             )
             Text(
                 text = strings.assessmentMethodologyBody(
-                    Formatters.formatScore(FinancialMetricEvaluator.ASSESSMENT_SCORE_CAP, lang)
+                    Formatters.formatScore(FinancialMetricEvaluator.ASSESSMENT_SCORE_CAP, lang),
+                    FinancialMetricEvaluator.MIN_ASSESSMENT_COVERAGE_PERCENT
                 ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant

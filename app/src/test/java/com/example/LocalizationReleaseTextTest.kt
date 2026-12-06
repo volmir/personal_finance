@@ -268,7 +268,7 @@ class LocalizationReleaseTextTest {
             AppLanguage.ES to "el patrimonio neto representa al menos el 70\u00a0% de los activos totales"
         )
         val base = FinancialInputData.usAverageData().copy(
-            currencySymbol = "€", monthlyIncome = 0.0, monthlyExpenses = 0.0, liquidAssets = 0.0,
+            currencySymbol = "€", liquidAssets = 0.0,
             financialAssets = 0.0, propertyAssets = 100.0, liabilities = 30.0
         )
         for ((debt, expectedStrength) in listOf(30.0 to true, 30.01 to false)) {
@@ -276,6 +276,8 @@ class LocalizationReleaseTextTest {
             // С недоступным коэффициентом долга вывод по группе использует чистый капитал.
             val calculated = FinanceCalculator.calculate(input, today = today).copy(debtRatio = Double.NaN)
             val metrics = calculated.copy(scores = FinancialAssessmentCalculator.assess(FinancialAssessmentInput.from(input, calculated)))
+            assertEquals(90, metrics.scores.coveragePercent)
+            assertTrue(metrics.scores.isAvailable)
             for ((lang, strength) in strengths) {
                 val summary = FinancialAssessmentSummaryGenerator.generate(metrics.scores, input, metrics, lang)
                 val audit = AuditorAnalysisGenerator.generate(input, metrics, lang)

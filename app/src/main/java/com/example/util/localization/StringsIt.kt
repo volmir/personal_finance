@@ -400,6 +400,7 @@ val StringsIt: AppStrings = object : AppStrings {
     override val auditorOpinionTitle: String = "Parere dell'Auditor"
     override val auditorOpinionSubtitle: (count: Int) -> String = { count -> "Indicatori dell’analisi: $count" }
     override val auditAssessmentCoverage: (coverage: Int) -> String = { coverage -> "Valutazione incompleta · considerato il $coverage% dei pesi originali. Gli indicatori non valutabili sono elencati qui sotto." }
+    override val auditInsufficientAssessmentCoverage: (coverage: Int, minimum: Int) -> String = { coverage, minimum -> "Copertura: $coverage%. Minimo richiesto: $minimum%." }
     override val assessmentMethodologyTitle: String = "Metodo di calcolo"
     override val assessmentMethodologyIndicatorLabel: String = "Indicatore"
     override val assessmentMethodologyWeightLabel: String = "Peso"
@@ -409,11 +410,11 @@ val StringsIt: AppStrings = object : AppStrings {
     override val assessmentGroupCapital: String = "Patrimonio"
     override val metricUnavailableWithoutExpenses: String = "Non disponibile con spese pari a zero"
     override val metricEmergencyFundNotAssessed: String = "Con spese pari a zero non si valuta l’adeguatezza della riserva."
-    override val assessmentMethodologyBody: (cap: String) -> String = { cap ->
+    override val assessmentMethodologyBody: (cap: String, minimumCoverage: Int) -> String = { cap, minimumCoverage ->
         """
         Gli indicatori ricevono punteggi interi da 0 a 10. Il punteggio complessivo è arrotondato a una cifra decimale. Alcuni indicatori sono correlati, come la riserva e i mesi di spese coperti, o gli indicatori di debito e patrimonio.
 
-        Gli indicatori non disponibili sono esclusi dalla media ponderata del gruppo, che mantiene il proprio peso. Se manca un intero gruppo, il punteggio è ricalcolato con i pesi dei gruppi rimanenti. La copertura è la quota dei pesi originali degli indicatori disponibili. Le valutazioni complete e parziali sono confrontabili solo in modo indicativo.
+        Gli indicatori non disponibili sono esclusi dalla media ponderata del gruppo, che mantiene il proprio peso. Se manca un intero gruppo, il punteggio è ricalcolato con i pesi dei gruppi rimanenti. La copertura è la quota dei pesi originali degli indicatori disponibili. Il punteggio complessivo richiede una copertura di almeno il $minimumCoverage%. Le valutazioni complete e parziali sono confrontabili solo in modo indicativo.
 
         Con patrimonio netto negativo o debiti senza attività, il punteggio complessivo non supera $cap.
 

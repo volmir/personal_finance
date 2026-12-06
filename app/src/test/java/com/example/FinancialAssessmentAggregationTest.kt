@@ -152,16 +152,61 @@ class FinancialAssessmentAggregationTest {
     }
 
     @Test
-    fun `missing capital group renormalizes available group weights and coverage`() {
-        val result = aggregate(groups(budget = 8, reserve = 6, debt = 10, capital = null))
-        assertEquals(7.7, total(result), 0.0)
-        assertEquals(500.0 / 65.0, result.rawScore!!, 1e-12)
+    fun `missing capital group leaves group scores available without a total`() {
+        val components = groups(budget = 8, reserve = 6, debt = 10, capital = null)
+        val result = aggregate(components)
+        assertInsufficientCoverage(result)
         assertEquals(65, result.coveragePercent)
-        assertFalse(result.isComplete)
-        assertTrue(result.isIncomplete)
+        assertEquals(components, result.components)
+        assertEquals(listOf(8.0, 6.0, 10.0, null), result.groups.map { it.score })
         assertNull(result[FinancialAssessmentGroup.CAPITAL].score)
         assertFalse(result[FinancialAssessmentGroup.CAPITAL].isAvailable)
+    }
+
+    @Test
+    fun `seventy percent suppresses even a high total and its cap`() {
+        val components = components(savingsRate = 10, debtRatio = 10, netWorth = 10, fidelity = 10, cfs = 10)
+        val result = aggregate(components, context(netWorth = -100.0, liabilities = 2_100.0))
+
+        assertInsufficientCoverage(result)
+        assertEquals(70, result.coveragePercent)
+        assertEquals(components, result.components)
+        assertEquals(listOf(10.0, null, 10.0, 10.0), result.groups.map { it.score })
+    }
+
+    @Test
+    fun `seventy five percent keeps group normalization and the cap`() {
+        val components = groups(budget = 8, debt = 10, capital = 8)
+        val result = aggregate(components)
+
+        assertEquals(75, result.coveragePercent)
+        assertTrue(result.isAvailable)
+        assertTrue(result.isIncomplete)
+        assertNull(result.unavailableReason)
+        assertEquals(components, result.components)
+        assertEquals(listOf(8.0, null, 10.0, 8.0), result.groups.map { it.score })
+        assertEquals(630.0 / 75.0, result.rawScore!!, 0.0)
+        assertEquals(8.4, total(result), 0.0)
         assertEquals(AuditIndicatorStatus.POSITIVE, result.overallStatus)
+        assertTrue(result.capReasons.isEmpty())
+
+        val capped = aggregate(components, context(netWorth = -100.0, liabilities = 2_100.0))
+        assertEquals(75, capped.coveragePercent)
+        assertEquals(result.rawScore, capped.rawScore)
+        assertEquals(6.0, total(capped), 0.0)
+        assertEquals(setOf(FinancialAssessmentCapReason.NEGATIVE_NET_WORTH), capped.capReasons)
+        assertEquals(AuditIndicatorStatus.NEUTRAL, capped.overallStatus)
+    }
+
+    private fun assertInsufficientCoverage(result: FinancialAssessmentResult) {
+        assertEquals(FinancialAssessmentUnavailableReason.INSUFFICIENT_COVERAGE, result.unavailableReason)
+        assertFalse(result.isAvailable)
+        assertFalse(result.isComplete)
+        assertTrue(result.isIncomplete)
+        assertNull(result.rawScore)
+        assertNull(result.totalScore)
+        assertNull(result.overallStatus)
+        assertTrue(result.capReasons.isEmpty())
     }
 
     @Test
@@ -179,6 +224,8 @@ class FinancialAssessmentAggregationTest {
             )
         )
         assertEquals(7.8, total(result), 0.0)
+        assertEquals(7.8, result.rawScore!!, 0.0)
+        assertEquals(AuditIndicatorStatus.POSITIVE, result.overallStatus)
         assertEquals(90, result.coveragePercent)
         assertFalse(result.isComplete)
         assertEquals(8.0, result[FinancialAssessmentGroup.CAPITAL].score!!, 0.0)
@@ -203,6 +250,8 @@ class FinancialAssessmentAggregationTest {
         assertEquals(8.0, result[FinancialAssessmentGroup.BUDGET].score!!, 0.0)
         assertEquals(80, result.coveragePercent)
         assertEquals(6.4, total(result), 0.0)
+        assertEquals(6.4, result.rawScore!!, 0.0)
+        assertEquals(AuditIndicatorStatus.NEUTRAL, result.overallStatus)
         assertFalse(result.isComplete)
     }
 
@@ -222,9 +271,8 @@ class FinancialAssessmentAggregationTest {
         )
         assertEquals(3.4, result[FinancialAssessmentGroup.BUDGET].score!!, 1e-12)
         assertEquals(3.6, result[FinancialAssessmentGroup.RESERVE].score!!, 1e-12)
-        assertEquals(3.5, total(result), 0.0)
+        assertInsufficientCoverage(result)
         assertEquals(50, result.coveragePercent)
-        assertEquals(AuditIndicatorStatus.NEUTRAL, result.overallStatus)
     }
 
     @Test
@@ -241,6 +289,13 @@ class FinancialAssessmentAggregationTest {
         for (group in FinancialAssessmentGroup.values()) {
             assertNull(result[group].score)
         }
+
+        val allZero = aggregate(
+            result.components,
+            context(netWorth = 0.0, totalAssets = 0.0, liabilities = 0.0, monthlyIncome = 0.0, monthlyExpenses = 0.0)
+        )
+        assertEquals(FinancialAssessmentUnavailableReason.ALL_ZERO_INPUT, allZero.unavailableReason)
+        assertEquals(result.copy(unavailableReason = FinancialAssessmentUnavailableReason.ALL_ZERO_INPUT), allZero)
     }
 
     @Test

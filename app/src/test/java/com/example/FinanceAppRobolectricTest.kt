@@ -306,7 +306,7 @@ class FinanceAppRobolectricTest {
     }
 
     @Test
-    fun `unavailable base total uses a neutral accessible badge without gauge or numeric coverage`() {
+    fun `unavailable base total uses the neutral badge and explains insufficient coverage`() {
         val viewModel = createViewModel()
         viewModel.updateInputData {
             it.copy(
@@ -325,10 +325,13 @@ class FinanceAppRobolectricTest {
         composeRule.onNodeWithTag("topbar_score_badge")
             .assertIsDisplayed()
             .assertContentDescriptionEquals(strings.scoreUnavailable)
-        composeRule.onNode(
+        val badgeValue = composeRule.onNode(
             hasAnyAncestor(hasTestTag("topbar_score_badge")) and hasText(strings.metricUnavailableValue),
             useUnmergedTree = true
-        ).assertIsDisplayed()
+        )
+        badgeValue.assertIsDisplayed()
+        val allZeroBadgeLayout = mutableListOf<TextLayoutResult>()
+        badgeValue.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(allZeroBadgeLayout) }
         composeRule.onNode(
             hasAnyAncestor(hasTestTag("audit_score_header_card")) and hasText(strings.scoreUnavailable),
             useUnmergedTree = true
@@ -348,6 +351,29 @@ class FinanceAppRobolectricTest {
         }
         composeRule.onNode(
             hasAnyAncestor(hasTestTag("audit_indicator_debt_ratio")) and hasText(strings.scoreSlashOutOfTen("10")),
+            useUnmergedTree = true
+        ).assertExists()
+
+        composeRule.runOnIdle {
+            viewModel.updateInputData { it.copy(monthlyIncome = 6_000.0, liquidAssets = 1_000_000.0) }
+        }
+        list.performScrollToNode(hasTestTag("audit_score_header_card"))
+        composeRule.onNodeWithTag("topbar_score_badge").assertContentDescriptionEquals(strings.scoreUnavailable)
+        val insufficientCoverageBadgeLayout = mutableListOf<TextLayoutResult>()
+        badgeValue.assertIsDisplayed()
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(insufficientCoverageBadgeLayout) }
+        assertEquals(
+            allZeroBadgeLayout.single().layoutInput.style.color,
+            insufficientCoverageBadgeLayout.single().layoutInput.style.color
+        )
+        composeRule.onNodeWithTag("score_gauge").assertDoesNotExist()
+        composeRule.onNodeWithTag("audit_assessment_coverage")
+            .assertIsDisplayed()
+            .assertTextEquals(strings.auditInsufficientAssessmentCoverage(50, 75))
+        composeRule.onNodeWithText(strings.assessmentSummaryStatusUnavailable).assertIsDisplayed()
+        list.performScrollToNode(hasTestTag("audit_indicator_fidelity"))
+        composeRule.onNode(
+            hasAnyAncestor(hasTestTag("audit_indicator_fidelity")) and hasText(strings.scoreSlashOutOfTen("10")),
             useUnmergedTree = true
         ).assertExists()
     }

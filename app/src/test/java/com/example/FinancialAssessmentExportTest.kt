@@ -7,6 +7,7 @@ import com.example.domain.AuditorAnalysisGenerator
 import com.example.domain.FinanceCalculator
 import com.example.domain.FinancialAssessmentSummaryGenerator
 import com.example.domain.model.FinancialAssessmentId.*
+import com.example.domain.model.FinancialAssessmentUnavailableReason
 import com.example.util.Formatters
 import com.example.util.localization.AppLanguage
 import com.example.util.localization.AppStrings
@@ -75,11 +76,17 @@ class FinancialAssessmentExportTest {
             ?: strings.scoreUnavailable
         val total = format(strings.exportScoreTotalLine, score)
         val summary = FinancialAssessmentSummaryGenerator.generate(scores, input, metrics, lang)
-        val coverage = strings.auditAssessmentCoverage(scores.coveragePercent)
+        val numericSummary = summary.copy(notes = summary.notes - strings.assessmentSummaryNoteIncomplete).text
+        val insufficientCoverage = scores.unavailableReason == FinancialAssessmentUnavailableReason.INSUFFICIENT_COVERAGE
+        val coverage = when {
+            insufficientCoverage -> strings.auditInsufficientAssessmentCoverage(scores.coveragePercent, 75)
+            scores.isIncomplete && scores.isAvailable -> strings.auditAssessmentCoverage(scores.coveragePercent)
+            else -> null
+        }
         val preamble = buildList {
             add(total)
-            add(summary.text)
-            if (scores.isIncomplete && scores.isAvailable) add(coverage)
+            add(numericSummary)
+            coverage?.let { add(it) }
         }
         val unavailable = strings.metricUnavailableValue
         val titles = titles(strings)
@@ -115,8 +122,9 @@ class FinancialAssessmentExportTest {
         }
         for (text in listOf(report, results)) {
             assertExactlyOnce(total, text)
-            assertExactlyOnce(summary.text, text)
-            assertEquals(scores.isIncomplete && scores.isAvailable, coverage in text.lineSequence())
+            assertExactlyOnce(numericSummary, text)
+            coverage?.let { assertExactlyOnce(it, text) }
+            assertFalse(text.contains(strings.assessmentSummaryNoteIncomplete))
             assertExactlyOnce(strings.auditForecastOnly, text)
         }
         if (input.monthlyExpenses == 0.0) {
@@ -128,7 +136,9 @@ class FinancialAssessmentExportTest {
         val audit = opinion.toFormattedShareText(input, metrics, lang)
         assertExactlyOnce(summary.text, audit)
         assertExactlyOnce(strings.auditForecastOnly, audit)
-        assertFalse(audit.contains(coverage))
+        coverage?.let { assertFalse(audit.contains(it)) }
+        assertFalse(audit.contains(strings.auditAssessmentCoverage(scores.coveragePercent)))
+        assertFalse(audit.contains(strings.auditInsufficientAssessmentCoverage(scores.coveragePercent, 75)))
         assertFalse(audit.lineSequence().any { it.startsWith(strings.exportScoreTotalLine.substringBefore("%")) })
         assertFalse(audit.contains(strings.scoresTotalResult("7.0")))
         assertFalse(audit.contains(Regex("""\d+(?:[.,]\d+)?\s*/\s*10\b""")))
@@ -150,7 +160,7 @@ class FinancialAssessmentExportTest {
             }
             val section = audit.lineSequence().dropWhile { it != heading }.drop(1).takeWhile(String::isNotBlank)
             assertEquals(expected, section.toList())
-            if (scores.isIncomplete) assertExactlyOnce(strings.assessmentSummaryNoteIncomplete, audit)
+            if (scores.isIncomplete && !insufficientCoverage) assertExactlyOnce(strings.assessmentSummaryNoteIncomplete, audit)
         } else {
             assertFalse(audit.contains(strings.auditUnavailableSection(0)))
         }
@@ -165,6 +175,12 @@ class FinancialAssessmentExportTest {
             assertTrue(text.indexOf(strings.fireAssumptionsTitle) < text.indexOf(strings.auditShareDisclaimer))
             val placeholder = Regex("""(?:NaN|Infinity|N/A)|(?:^|[·:—=(])\s*null|%\d+\$[sd]|: *:""").find(text)
             assertEquals("$lang unexpected placeholder", null, placeholder?.value)
+        }
+        if (insufficientCoverage) {
+            assertEquals(strings.assessmentSummaryStatusUnavailable, summary.text)
+            assertTrue(summary.strengths.isEmpty())
+            assertTrue(summary.risks.isEmpty())
+            assertFalse(audit.contains(strings.assessmentSummaryNoteIncomplete))
         }
     }
 
@@ -226,9 +242,14 @@ class FinancialAssessmentExportTest {
             assertTrue(format(strings.exportEmergencyFundLine, fund, strings.metricUnavailableWithoutExpenses) in results.lineSequence())
             assertTrue(format(strings.exportCfsLine, "—", strings.auditUnavailableExpenses) in results.lineSequence())
             assertTrue("$fund. ${strings.auditUnavailableExpenses}" in audit.lineSequence())
-            assertTrue(strings.auditAssessmentCoverage(50) in report.lineSequence())
-            assertTrue(strings.auditAssessmentCoverage(50) in results.lineSequence())
-            assertFalse(strings.auditAssessmentCoverage(50) in audit.lineSequence())
+            val coverage = strings.auditInsufficientAssessmentCoverage(50, 75)
+            val unavailableTotal = format(strings.exportScoreTotalLine, strings.scoreUnavailable)
+            for (text in listOf(report, results)) {
+                assertExactlyOnce(unavailableTotal, text)
+                assertExactlyOnce(coverage, text)
+                assertFalse(text.contains(strings.auditAssessmentCoverage(50)))
+            }
+            assertFalse(audit.contains(coverage))
         }
     }
 

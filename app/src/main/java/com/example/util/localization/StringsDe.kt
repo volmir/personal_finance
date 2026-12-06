@@ -400,6 +400,7 @@ val StringsDe: AppStrings = object : AppStrings {
     override val auditorOpinionTitle: String = "Auditoren-Gutachten"
     override val auditorOpinionSubtitle: (count: Int) -> String = { count -> "Kennzahlen im Audit: $count" }
     override val auditAssessmentCoverage: (coverage: Int) -> String = { coverage -> "Unvollständige Bewertung · $coverage % der ursprünglichen Gewichte berücksichtigt. Fehlende Bewertungen stehen unten." }
+    override val auditInsufficientAssessmentCoverage: (coverage: Int, minimum: Int) -> String = { coverage, minimum -> "Abdeckung: $coverage %. Erforderliches Minimum: $minimum %." }
     override val assessmentMethodologyTitle: String = "Berechnungsmethode"
     override val assessmentMethodologyIndicatorLabel: String = "Kennzahl"
     override val assessmentMethodologyWeightLabel: String = "Gewicht"
@@ -409,11 +410,11 @@ val StringsDe: AppStrings = object : AppStrings {
     override val assessmentGroupCapital: String = "Vermögen"
     override val metricUnavailableWithoutExpenses: String = "Bei null Ausgaben nicht verfügbar"
     override val metricEmergencyFundNotAssessed: String = "Ob die Rücklage ausreicht, lässt sich bei null Ausgaben nicht bewerten."
-    override val assessmentMethodologyBody: (cap: String) -> String = { cap ->
+    override val assessmentMethodologyBody: (cap: String, minimumCoverage: Int) -> String = { cap, minimumCoverage ->
         """
         Die Kennzahlen erhalten ganze Punkte von 0 bis 10. Die Gesamtpunktzahl wird auf eine Nachkommastelle gerundet. Einige Kennzahlen hängen zusammen, etwa Rücklage und abgedeckte Monate oder Schulden- und Vermögenskennzahlen.
 
-        Nicht verfügbare Kennzahlen entfallen im gewichteten Gruppendurchschnitt. Das Gruppengewicht bleibt dabei gleich. Fällt eine ganze Gruppe aus, wird die Gesamtpunktzahl mit den Gewichten der übrigen Gruppen neu berechnet. Die Abdeckung ist der Anteil der ursprünglichen Gewichte verfügbarer Kennzahlen. Vollständige und unvollständige Bewertungen sind nur bedingt vergleichbar.
+        Nicht verfügbare Kennzahlen entfallen im gewichteten Gruppendurchschnitt. Das Gruppengewicht bleibt dabei gleich. Fällt eine ganze Gruppe aus, wird die Gesamtpunktzahl mit den Gewichten der übrigen Gruppen neu berechnet. Die Abdeckung ist der Anteil der ursprünglichen Gewichte verfügbarer Kennzahlen. Die Gesamtpunktzahl setzt eine Abdeckung von mindestens $minimumCoverage % voraus. Vollständige und unvollständige Bewertungen sind nur bedingt vergleichbar.
 
         Bei negativem Nettovermögen oder Schulden ohne Vermögen beträgt die Gesamtpunktzahl höchstens $cap.
 

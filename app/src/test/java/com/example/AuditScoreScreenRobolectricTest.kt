@@ -218,7 +218,10 @@ class AuditScoreScreenRobolectricTest {
         }
         val notes = listOf(
             "${strings.auditRealReturnTitle} · ${strings.auditForecastOnly}",
-            strings.assessmentMethodologyBody(Formatters.formatScore(FinancialMetricEvaluator.ASSESSMENT_SCORE_CAP, lang))
+            strings.assessmentMethodologyBody(
+                Formatters.formatScore(FinancialMetricEvaluator.ASSESSMENT_SCORE_CAP, lang),
+                FinancialMetricEvaluator.MIN_ASSESSMENT_COVERAGE_PERCENT
+            )
         )
         composeRule.setContent {
             MaterialTheme {
