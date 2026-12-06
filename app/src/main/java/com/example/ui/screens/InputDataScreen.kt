@@ -91,6 +91,8 @@ import com.example.ui.theme.SuccessGreen
 import com.example.ui.theme.WarningYellow
 import kotlinx.coroutines.launch
 import com.example.util.Formatters
+import com.example.util.localization.AppLanguage
+import com.example.util.localization.AppStrings
 import com.example.util.localization.BreakdownCategory
 import com.example.util.localization.LocalAppLanguage
 import com.example.util.localization.LocalAppStrings
@@ -136,6 +138,10 @@ fun InputDataScreen(
         }
     }
 
+    fun updateHintExpansion(hint: String, expanded: Boolean) {
+        expandedHints = if (expanded) expandedHints + hint else expandedHints - hint
+    }
+
     // Список поддерживаемых валют: базовые ($ на 1-м месте, € на 2-м, ₴ на 4-м, ֏), а новые валюты (GBP, JPY, CHF, CAD, AUD, INR) в конце без трехбуквенных описаний
     val currencies = listOf(
         CurrencyOption("$", "$", listOf("USD")),
@@ -177,488 +183,596 @@ fun InputDataScreen(
     ) {
         // Компактная горизонтальная панель выбора валюты
         item(key = "currency") {
-            Spacer(modifier = Modifier.height(6.dp))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(currencyScrollState),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    currencies.forEach { cur ->
-                        val isSelected = inputData.currencySymbol == cur.symbol ||
-                            cur.aliases.any { it.equals(inputData.currencySymbol, ignoreCase = true) }
-                        FilterChip(
-                            selected = isSelected,
-                            onClick = { onUpdate { it.copy(currencySymbol = cur.symbol) } },
-                            label = { Text(cur.display, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.primary,
-                                selectedLabelColor = MaterialTheme.colorScheme.onPrimary
-                            ),
-                            modifier = Modifier.testTag("currency_chip_${cur.symbol}")
-                        )
-                    }
-                }
-            }
+            CurrencySelector(currencies, inputData.currencySymbol, currencyScrollState, onUpdate)
         }
 
         // Блок №1: Доходы и Расходы
         item(key = "cash_flow") {
-            InputSectionCard(
-                title = strings.block1Title,
-                icon = Icons.Default.AttachMoney,
-                subtitle = strings.block1Subtitle
-            ) {
-                NumberInputField(
-                    label = strings.monthlyIncomeLabel,
-                    value = inputData.monthlyIncome,
-                    currency = inputData.currencySymbol,
-                    onValueChange = { newVal -> onUpdate { it.copy(monthlyIncome = newVal.coerceAtLeast(0.0)) } },
-                    testTag = "input_monthly_income",
-                    modifier = Modifier.focusRequester(fieldFocus[0]),
-                    imeAction = ImeAction.Next,
-                    onNext = { nextField(0) }
-                )
-
-                CategoryBreakdownHint(
-                    metricName = strings.incomeBreakdownName,
-                    isExpanded = "income" in expandedHints,
-                    onExpandedChange = { expanded ->
-                        expandedHints = if (expanded) expandedHints + "income" else expandedHints - "income"
-                    },
-                    hintCollapsed = strings.incomeHintCollapsed,
-                    hintExpanded = strings.incomeHintExpanded,
-                    instruction = strings.breakdownInstruction,
-                    categories = strings.incomeCategories,
-                    modifier = Modifier.padding(top = 6.dp)
-                )
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                NumberInputField(
-                    label = strings.monthlyExpensesLabel,
-                    value = inputData.monthlyExpenses,
-                    currency = inputData.currencySymbol,
-                    onValueChange = { newVal -> onUpdate { it.copy(monthlyExpenses = newVal.coerceAtLeast(0.0)) } },
-                    testTag = "input_monthly_expenses",
-                    modifier = Modifier.focusRequester(fieldFocus[1]),
-                    imeAction = ImeAction.Next,
-                    onNext = { nextField(1) }
-                )
-
-                CategoryBreakdownHint(
-                    metricName = strings.expensesBreakdownName,
-                    isExpanded = "expenses" in expandedHints,
-                    onExpandedChange = { expanded ->
-                        expandedHints = if (expanded) expandedHints + "expenses" else expandedHints - "expenses"
-                    },
-                    hintCollapsed = strings.expensesHintCollapsed,
-                    hintExpanded = strings.expensesHintExpanded,
-                    instruction = strings.breakdownInstruction,
-                    categories = strings.expensesCategories,
-                    modifier = Modifier.padding(top = 6.dp)
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                // Строка 1: Денежный поток по шаблону "Реальная доходность капитала"
-                MetricIndicatorRow(
-                    title = strings.cashFlowTitle,
-                    formula = strings.cashFlowFormula,
-                    value = Formatters.formatMoney(metrics.cashFlow, inputData.currencySymbol, lang),
-                    valueColor = StatusColors.getColor(FinancialMetricEvaluator.getCashFlowStatus(metrics.cashFlow, metrics.savingsRate)),
-                    modifier = Modifier.testTag("input_metric_cash_flow")
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                // Строка 2: Норма сбережений перенесена на отдельную строку по шаблону
-                MetricIndicatorRow(
-                    title = strings.savingsRateTitle,
-                    formula = strings.savingsRateFormula,
-                    value = Formatters.formatPercent(metrics.savingsRate, lang),
-                    valueColor = StatusColors.getColor(FinancialMetricEvaluator.getSavingsRateStatus(metrics.savingsRate)),
-                    modifier = Modifier.testTag("input_metric_savings_rate")
-                )
-            }
+            CashFlowSection(
+                inputData, metrics, strings, lang, onUpdate, fieldFocus, ::nextField,
+                expandedHints, ::updateHintExpansion
+            )
         }
 
         // Блок №2: Активы (Σ)
         item(key = "assets") {
-            InputSectionCard(
-                title = strings.block2Title,
-                icon = Icons.Default.AccountBalance,
-                subtitle = strings.block2Subtitle
-            ) {
-                NumberInputField(
-                    label = strings.liquidAssetsLabel,
-                    value = inputData.liquidAssets,
-                    currency = inputData.currencySymbol,
-                    onValueChange = { newVal -> onUpdate { it.copy(liquidAssets = newVal.coerceAtLeast(0.0)) } },
-                    testTag = "input_liquid_assets",
-                    modifier = Modifier.focusRequester(fieldFocus[2]),
-                    imeAction = ImeAction.Next,
-                    onNext = { nextField(2) }
-                )
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                NumberInputField(
-                    label = strings.financialAssetsLabel,
-                    value = inputData.financialAssets,
-                    currency = inputData.currencySymbol,
-                    onValueChange = { newVal -> onUpdate { it.copy(financialAssets = newVal.coerceAtLeast(0.0)) } },
-                    testTag = "input_financial_assets",
-                    modifier = Modifier.focusRequester(fieldFocus[3]),
-                    imeAction = ImeAction.Next,
-                    onNext = { nextField(3) }
-                )
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                NumberInputField(
-                    label = strings.propertyAssetsLabel,
-                    value = inputData.propertyAssets,
-                    currency = inputData.currencySymbol,
-                    onValueChange = { newVal -> onUpdate { it.copy(propertyAssets = newVal.coerceAtLeast(0.0)) } },
-                    testTag = "input_property_assets",
-                    modifier = Modifier.focusRequester(fieldFocus[4]),
-                    imeAction = ImeAction.Next,
-                    onNext = { nextField(4) }
-                )
-
-                CategoryBreakdownHint(
-                    metricName = strings.assetsBreakdownName,
-                    isExpanded = "assets" in expandedHints,
-                    onExpandedChange = { expanded ->
-                        expandedHints = if (expanded) expandedHints + "assets" else expandedHints - "assets"
-                    },
-                    hintCollapsed = strings.assetsHintCollapsed,
-                    hintExpanded = strings.assetsHintExpanded,
-                    instruction = strings.breakdownInstruction,
-                    categories = strings.assetsCategories,
-                    modifier = Modifier.padding(top = 6.dp).testTag("input_assets_hint"),
-                    formula = strings.totalAssetsFormula
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                // Расчет Активы (Σ) по единому шаблону
-                MetricIndicatorRow(
-                    title = strings.totalAssetsTitle,
-                    formula = null,
-                    value = Formatters.formatMoney(metrics.totalAssets, inputData.currencySymbol, lang),
-                    valueColor = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.testTag("input_metric_total_assets")
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                // Переключатель включения финансовых активов в подушку безопасности
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = strings.toggleEmergencyFundTitle,
-                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium)
-                        )
-                        Text(
-                            text = if (inputData.includeFinancialInEmergencyFund) strings.toggleEmergencyFundSubOn else strings.toggleEmergencyFundSubOff,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        )
-                    }
-                    Switch(
-                        checked = inputData.includeFinancialInEmergencyFund,
-                        onCheckedChange = { checked -> onUpdate { it.copy(includeFinancialInEmergencyFund = checked) } },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                            checkedTrackColor = MaterialTheme.colorScheme.primary
-                        ),
-                        modifier = Modifier.testTag("toggle_emergency_fund_mode")
-                    )
-                }
-            }
+            AssetsSection(
+                inputData, metrics, strings, lang, onUpdate, fieldFocus, ::nextField,
+                expandedHints, ::updateHintExpansion
+            )
         }
 
         // Блок №3: Пассивы
         item(key = "liabilities") {
-            InputSectionCard(
-                title = strings.block3Title,
-                icon = Icons.Default.TrendingUp,
-                subtitle = strings.block3Subtitle
-            ) {
-                NumberInputField(
-                    label = strings.liabilitiesLabel,
-                    value = inputData.liabilities,
-                    currency = inputData.currencySymbol,
-                    onValueChange = { newVal -> onUpdate { it.copy(liabilities = newVal.coerceAtLeast(0.0)) } },
-                    testTag = "input_liabilities",
-                    modifier = Modifier.focusRequester(fieldFocus[5]),
-                    imeAction = ImeAction.Next,
-                    onNext = { nextField(5) }
-                )
-
-                CategoryBreakdownHint(
-                    metricName = strings.liabilitiesBreakdownName,
-                    isExpanded = "liabilities" in expandedHints,
-                    onExpandedChange = { expanded ->
-                        expandedHints = if (expanded) expandedHints + "liabilities" else expandedHints - "liabilities"
-                    },
-                    hintCollapsed = strings.liabilitiesHintCollapsed,
-                    hintExpanded = strings.liabilitiesHintExpanded,
-                    instruction = strings.breakdownInstruction,
-                    categories = strings.liabilitiesCategories,
-                    modifier = Modifier.padding(top = 6.dp)
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                // Расчет формулы для "Чистый капитал" (Активы - Пассивы)
-                MetricIndicatorRow(
-                    title = strings.netWorthTitle,
-                    formula = strings.netWorthFormula,
-                    value = Formatters.formatMoney(metrics.netWorth, inputData.currencySymbol, lang),
-                    valueColor = StatusColors.getColor(FinancialMetricEvaluator.getNetWorthStatus(metrics.netWorth, metrics.totalAssets)),
-                    modifier = Modifier.testTag("input_metric_net_worth")
-                )
-            }
+            LiabilitiesSection(
+                inputData, metrics, strings, lang, onUpdate, fieldFocus, ::nextField,
+                expandedHints, ::updateHintExpansion
+            )
         }
 
         // Блок №4: Инвестиции & Инфляция
         item(key = "returns") {
-            InputSectionCard(
-                title = strings.block4Title,
-                icon = Icons.Default.Percent,
-                subtitle = strings.block4Subtitle
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Box(modifier = Modifier.weight(1f)) {
-                        NumberInputField(
-                            label = strings.nominalReturnLabel,
-                            value = inputData.nominalReturnPercent,
-                            currency = "%",
-                            onValueChange = { newVal -> onUpdate { it.copy(nominalReturnPercent = FinancialInputLimits.clampRatePercent(newVal)) } },
-                            testTag = "input_nominal_return",
-                            modifier = Modifier.focusRequester(fieldFocus[6]),
-                            imeAction = ImeAction.Next,
-                            onNext = { nextField(6) },
-                            isMoney = false,
-                            allowNegative = true
-                        )
-                    }
-                    Box(modifier = Modifier.weight(1f)) {
-                        NumberInputField(
-                            label = strings.inflationLabel,
-                            value = inputData.inflationPercent,
-                            currency = "%",
-                            onValueChange = { newVal -> onUpdate { it.copy(inflationPercent = FinancialInputLimits.clampRatePercent(newVal)) } },
-                            testTag = "input_inflation",
-                            modifier = Modifier.focusRequester(fieldFocus[7]),
-                            imeAction = ImeAction.Next,
-                            onNext = { nextField(7) },
-                            isMoney = false,
-                            allowNegative = true
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                NumberInputField(
-                    label = strings.capitalGainsTaxLabel,
-                    value = inputData.capitalGainsTaxPercent,
-                    currency = "%",
-                    onValueChange = { newVal -> onUpdate { it.copy(capitalGainsTaxPercent = FinancialInputLimits.clampTaxPercent(newVal)) } },
-                    testTag = "input_capital_gains_tax",
-                    modifier = Modifier.focusRequester(fieldFocus[8]),
-                    imeAction = ImeAction.Next,
-                    onNext = { nextField(8) },
-                    isMoney = false
-                )
-
-                CategoryBreakdownHint(
-                    metricName = strings.investmentsBreakdownName,
-                    isExpanded = "investments" in expandedHints,
-                    onExpandedChange = { expanded ->
-                        expandedHints = if (expanded) expandedHints + "investments" else expandedHints - "investments"
-                    },
-                    hintCollapsed = strings.investmentsHintCollapsed,
-                    hintExpanded = strings.investmentsHintExpanded,
-                    instruction = strings.breakdownInstruction,
-                    categories = strings.investmentsCategories,
-                    modifier = Modifier.padding(top = 6.dp).testTag("input_investments_hint"),
-                    formula = strings.realReturnFormula
-                )
-
-                CategoryBreakdownHint(
-                    metricName = strings.capitalGainsTaxBreakdownName,
-                    isExpanded = "capitalGainsTax" in expandedHints,
-                    onExpandedChange = { expanded ->
-                        expandedHints = if (expanded) expandedHints + "capitalGainsTax" else expandedHints - "capitalGainsTax"
-                    },
-                    hintCollapsed = strings.capitalGainsTaxHintCollapsed,
-                    hintExpanded = strings.capitalGainsTaxHintExpanded,
-                    instruction = strings.capitalGainsTaxInstruction,
-                    categories = strings.capitalGainsTaxCategories,
-                    modifier = Modifier.padding(top = 4.dp),
-                    formula = strings.capitalGainsTaxFormula
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                // Шаблон отображения "Реальная доходность капитала"
-                MetricIndicatorRow(
-                    title = strings.realReturnTitle,
-                    formula = null,
-                    value = Formatters.formatPercent(metrics.realReturnPercent, lang),
-                    valueColor = StatusColors.getColor(FinancialMetricEvaluator.getRealReturnStatus(metrics.realReturnPercent)),
-                    modifier = Modifier.testTag("input_metric_real_return")
-                )
-            }
+            ReturnsSection(
+                inputData, metrics, strings, lang, onUpdate, fieldFocus, ::nextField,
+                expandedHints, ::updateHintExpansion
+            )
         }
 
         // Блок №5: Возраст & Горизонт FIRE
         item(key = "horizon") {
-            InputSectionCard(
-                title = strings.block5Title,
-                icon = Icons.Default.CalendarMonth,
-                subtitle = strings.block5Subtitle
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.Top
-                ) {
-                    var isBirthDateFocused by remember { mutableStateOf(false) }
-                    OutlinedTextField(
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                        keyboardActions = KeyboardActions(onNext = { nextField(9) }),
-                        value = if (isBirthDateFocused || !metrics.isAgeValid) inputData.birthDate else Formatters.formatDate(inputData.birthDate, lang),
-                        onValueChange = { newDate -> onUpdate { it.copy(birthDate = newDate) } },
-                        label = { Text(if (isBirthDateFocused || !metrics.isAgeValid) strings.birthDateLabel else strings.fireBirthDateLabel) },
-                        isError = !metrics.isAgeValid,
-                        supportingText = if (!metrics.isAgeValid) {
-                            { Text(strings.invalidBirthDateError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-                        } else null,
-                        singleLine = true,
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = MaterialTheme.colorScheme.primary,
-                            unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-                            errorBorderColor = MaterialTheme.colorScheme.error
-                        ),
-                        modifier = Modifier
-                            .weight(1.3f)
-                            .testTag("input_birth_date")
-                            .focusRequester(fieldFocus[9])
-                            .onFocusChanged { isBirthDateFocused = it.isFocused }
-                    )
-
-                    var lifeExpectancyText by remember { mutableStateOf(inputData.lifeExpectancy.toString()) }
-                    LaunchedEffect(inputData.lifeExpectancy) {
-                        if (lifeExpectancyText.toIntOrNull() != inputData.lifeExpectancy) {
-                            lifeExpectancyText = inputData.lifeExpectancy.toString()
-                        }
-                    }
-                    val currentAge = metrics.currentAge
-                    val enteredLifeExpectancy = lifeExpectancyText.toIntOrNull()
-                    val lifeExpectancyInvalid = enteredLifeExpectancy == null ||
-                        enteredLifeExpectancy !in ((currentAge + 1)..120)
-                    OutlinedTextField(
-                        value = lifeExpectancyText,
-                        onValueChange = { str ->
-                            val filtered = str.filter(Char::isDigit)
-                            lifeExpectancyText = filtered
-                            val v = filtered.toIntOrNull()
-                            if (v != null && v in ((currentAge + 1)..120)) {
-                                onUpdate { it.copy(lifeExpectancy = v) }
-                            }
-                        },
-                        label = { Text(strings.lifeExpectancyLabel) },
-                        isError = lifeExpectancyInvalid,
-                        supportingText = if (lifeExpectancyInvalid) {
-                            {
-                                Column {
-                                    Text(strings.lifeExpectancyError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                                    Text(strings.lifeExpectancyUsedValueFormat(inputData.lifeExpectancy), style = MaterialTheme.typography.bodySmall)
-                                }
-                            }
-                        } else null,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = { dismissKeyboard() }),
-                        singleLine = true,
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = MaterialTheme.colorScheme.primary,
-                            unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-                            errorBorderColor = MaterialTheme.colorScheme.error
-                        ),
-                        modifier = Modifier
-                            .weight(0.9f)
-                            .testTag("input_life_expectancy")
-                            .focusRequester(fieldFocus[10])
-                    )
-                }
-
-                CategoryBreakdownHint(
-                    metricName = strings.fireHorizonBreakdownName,
-                    isExpanded = "fireHorizon" in expandedHints,
-                    onExpandedChange = { expanded ->
-                        expandedHints = if (expanded) expandedHints + "fireHorizon" else expandedHints - "fireHorizon"
-                    },
-                    hintCollapsed = strings.fireHorizonHintCollapsed,
-                    hintExpanded = strings.fireHorizonHintExpanded,
-                    instruction = strings.fireHorizonInstruction,
-                    categories = strings.fireHorizonCategories,
-                    modifier = Modifier.padding(top = 6.dp)
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                // Отображение горизонта дожития по единому шаблону
-                MetricIndicatorRow(
-                    title = strings.horizonTitle,
-                    formula = strings.horizonFormula,
-                    value = if (metrics.isAgeValid) {
-                        strings.horizonValueFormat(metrics.remainingYearsHorizon, metrics.currentAge)
-                    } else strings.metricUnavailableValue,
-                    subValue = if (metrics.isAgeValid) {
-                        "${metrics.lifeExpectancy} \u2212 ${metrics.currentAge}"
-                    } else null,
-                    valueColor = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.testTag("input_metric_horizon")
-                )
-            }
+            HorizonSection(
+                inputData, metrics, strings, lang, onUpdate, fieldFocus, ::nextField,
+                expandedHints, ::updateHintExpansion, ::dismissKeyboard
+            )
         }
 
         // Кнопка перехода к расчету показателей
         item(key = "navigate_metrics") {
-            SecondaryActionButton(
-                text = strings.calculateButtonText,
-                onClick = onNavigateToMetrics,
-                icon = Icons.Default.ArrowForward,
-                iconOnTrailing = true,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("go_to_metrics_button")
-            )
-            Spacer(modifier = Modifier.height(20.dp))
+            MetricsNavigationAction(strings.calculateButtonText, onNavigateToMetrics)
         }
     }
+}
+
+@Composable
+private fun CurrencySelector(
+    currencies: List<CurrencyOption>,
+    currencySymbol: String,
+    currencyScrollState: ScrollState,
+    onUpdate: ((FinancialInputData) -> FinancialInputData) -> Unit
+) {
+    Spacer(modifier = Modifier.height(6.dp))
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(currencyScrollState),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            currencies.forEach { cur ->
+                val isSelected = currencySymbol == cur.symbol ||
+                    cur.aliases.any { it.equals(currencySymbol, ignoreCase = true) }
+                FilterChip(
+                    selected = isSelected,
+                    onClick = { onUpdate { it.copy(currencySymbol = cur.symbol) } },
+                    label = { Text(cur.display, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.primary,
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary
+                    ),
+                    modifier = Modifier.testTag("currency_chip_${cur.symbol}")
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CashFlowSection(
+    inputData: FinancialInputData,
+    metrics: CalculatedMetrics,
+    strings: AppStrings,
+    lang: AppLanguage,
+    onUpdate: ((FinancialInputData) -> FinancialInputData) -> Unit,
+    fieldFocus: List<FocusRequester>,
+    nextField: (Int) -> Unit,
+    expandedHints: Set<String>,
+    onHintExpandedChange: (String, Boolean) -> Unit
+) {
+    InputSectionCard(
+        title = strings.block1Title,
+        icon = Icons.Default.AttachMoney,
+        subtitle = strings.block1Subtitle
+    ) {
+        NumberInputField(
+            label = strings.monthlyIncomeLabel,
+            value = inputData.monthlyIncome,
+            currency = inputData.currencySymbol,
+            onValueChange = { newVal -> onUpdate { it.copy(monthlyIncome = newVal.coerceAtLeast(0.0)) } },
+            testTag = "input_monthly_income",
+            modifier = Modifier.focusRequester(fieldFocus[0]),
+            imeAction = ImeAction.Next,
+            onNext = { nextField(0) }
+        )
+
+        CategoryBreakdownHint(
+            metricName = strings.incomeBreakdownName,
+            isExpanded = "income" in expandedHints,
+            onExpandedChange = { expanded -> onHintExpandedChange("income", expanded) },
+            hintCollapsed = strings.incomeHintCollapsed,
+            hintExpanded = strings.incomeHintExpanded,
+            instruction = strings.breakdownInstruction,
+            categories = strings.incomeCategories,
+            modifier = Modifier.padding(top = 6.dp)
+        )
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        NumberInputField(
+            label = strings.monthlyExpensesLabel,
+            value = inputData.monthlyExpenses,
+            currency = inputData.currencySymbol,
+            onValueChange = { newVal -> onUpdate { it.copy(monthlyExpenses = newVal.coerceAtLeast(0.0)) } },
+            testTag = "input_monthly_expenses",
+            modifier = Modifier.focusRequester(fieldFocus[1]),
+            imeAction = ImeAction.Next,
+            onNext = { nextField(1) }
+        )
+
+        CategoryBreakdownHint(
+            metricName = strings.expensesBreakdownName,
+            isExpanded = "expenses" in expandedHints,
+            onExpandedChange = { expanded -> onHintExpandedChange("expenses", expanded) },
+            hintCollapsed = strings.expensesHintCollapsed,
+            hintExpanded = strings.expensesHintExpanded,
+            instruction = strings.breakdownInstruction,
+            categories = strings.expensesCategories,
+            modifier = Modifier.padding(top = 6.dp)
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // Строка 1: Денежный поток по шаблону "Реальная доходность капитала"
+        MetricIndicatorRow(
+            title = strings.cashFlowTitle,
+            formula = strings.cashFlowFormula,
+            value = Formatters.formatMoney(metrics.cashFlow, inputData.currencySymbol, lang),
+            valueColor = StatusColors.getColor(FinancialMetricEvaluator.getCashFlowStatus(metrics.cashFlow, metrics.savingsRate)),
+            modifier = Modifier.testTag("input_metric_cash_flow")
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        // Строка 2: Норма сбережений перенесена на отдельную строку по шаблону
+        MetricIndicatorRow(
+            title = strings.savingsRateTitle,
+            formula = strings.savingsRateFormula,
+            value = Formatters.formatPercent(metrics.savingsRate, lang),
+            valueColor = StatusColors.getColor(FinancialMetricEvaluator.getSavingsRateStatus(metrics.savingsRate)),
+            modifier = Modifier.testTag("input_metric_savings_rate")
+        )
+    }
+}
+
+@Composable
+private fun AssetsSection(
+    inputData: FinancialInputData,
+    metrics: CalculatedMetrics,
+    strings: AppStrings,
+    lang: AppLanguage,
+    onUpdate: ((FinancialInputData) -> FinancialInputData) -> Unit,
+    fieldFocus: List<FocusRequester>,
+    nextField: (Int) -> Unit,
+    expandedHints: Set<String>,
+    onHintExpandedChange: (String, Boolean) -> Unit
+) {
+    InputSectionCard(
+        title = strings.block2Title,
+        icon = Icons.Default.AccountBalance,
+        subtitle = strings.block2Subtitle
+    ) {
+        NumberInputField(
+            label = strings.liquidAssetsLabel,
+            value = inputData.liquidAssets,
+            currency = inputData.currencySymbol,
+            onValueChange = { newVal -> onUpdate { it.copy(liquidAssets = newVal.coerceAtLeast(0.0)) } },
+            testTag = "input_liquid_assets",
+            modifier = Modifier.focusRequester(fieldFocus[2]),
+            imeAction = ImeAction.Next,
+            onNext = { nextField(2) }
+        )
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        NumberInputField(
+            label = strings.financialAssetsLabel,
+            value = inputData.financialAssets,
+            currency = inputData.currencySymbol,
+            onValueChange = { newVal -> onUpdate { it.copy(financialAssets = newVal.coerceAtLeast(0.0)) } },
+            testTag = "input_financial_assets",
+            modifier = Modifier.focusRequester(fieldFocus[3]),
+            imeAction = ImeAction.Next,
+            onNext = { nextField(3) }
+        )
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        NumberInputField(
+            label = strings.propertyAssetsLabel,
+            value = inputData.propertyAssets,
+            currency = inputData.currencySymbol,
+            onValueChange = { newVal -> onUpdate { it.copy(propertyAssets = newVal.coerceAtLeast(0.0)) } },
+            testTag = "input_property_assets",
+            modifier = Modifier.focusRequester(fieldFocus[4]),
+            imeAction = ImeAction.Next,
+            onNext = { nextField(4) }
+        )
+
+        CategoryBreakdownHint(
+            metricName = strings.assetsBreakdownName,
+            isExpanded = "assets" in expandedHints,
+            onExpandedChange = { expanded -> onHintExpandedChange("assets", expanded) },
+            hintCollapsed = strings.assetsHintCollapsed,
+            hintExpanded = strings.assetsHintExpanded,
+            instruction = strings.breakdownInstruction,
+            categories = strings.assetsCategories,
+            modifier = Modifier.padding(top = 6.dp).testTag("input_assets_hint"),
+            formula = strings.totalAssetsFormula
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // Расчет Активы (Σ) по единому шаблону
+        MetricIndicatorRow(
+            title = strings.totalAssetsTitle,
+            formula = null,
+            value = Formatters.formatMoney(metrics.totalAssets, inputData.currencySymbol, lang),
+            valueColor = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.testTag("input_metric_total_assets")
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        // Переключатель включения финансовых активов в подушку безопасности
+        EmergencyFundSwitch(
+            strings = strings,
+            checked = inputData.includeFinancialInEmergencyFund,
+            onCheckedChange = { checked -> onUpdate { it.copy(includeFinancialInEmergencyFund = checked) } }
+        )
+    }
+}
+
+@Composable
+private fun EmergencyFundSwitch(
+    strings: AppStrings,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = strings.toggleEmergencyFundTitle,
+                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium)
+            )
+            Text(
+                text = if (checked) strings.toggleEmergencyFundSubOn else strings.toggleEmergencyFundSubOff,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            )
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                checkedTrackColor = MaterialTheme.colorScheme.primary
+            ),
+            modifier = Modifier.testTag("toggle_emergency_fund_mode")
+        )
+    }
+}
+
+@Composable
+private fun LiabilitiesSection(
+    inputData: FinancialInputData,
+    metrics: CalculatedMetrics,
+    strings: AppStrings,
+    lang: AppLanguage,
+    onUpdate: ((FinancialInputData) -> FinancialInputData) -> Unit,
+    fieldFocus: List<FocusRequester>,
+    nextField: (Int) -> Unit,
+    expandedHints: Set<String>,
+    onHintExpandedChange: (String, Boolean) -> Unit
+) {
+    InputSectionCard(
+        title = strings.block3Title,
+        icon = Icons.Default.TrendingUp,
+        subtitle = strings.block3Subtitle
+    ) {
+        NumberInputField(
+            label = strings.liabilitiesLabel,
+            value = inputData.liabilities,
+            currency = inputData.currencySymbol,
+            onValueChange = { newVal -> onUpdate { it.copy(liabilities = newVal.coerceAtLeast(0.0)) } },
+            testTag = "input_liabilities",
+            modifier = Modifier.focusRequester(fieldFocus[5]),
+            imeAction = ImeAction.Next,
+            onNext = { nextField(5) }
+        )
+
+        CategoryBreakdownHint(
+            metricName = strings.liabilitiesBreakdownName,
+            isExpanded = "liabilities" in expandedHints,
+            onExpandedChange = { expanded -> onHintExpandedChange("liabilities", expanded) },
+            hintCollapsed = strings.liabilitiesHintCollapsed,
+            hintExpanded = strings.liabilitiesHintExpanded,
+            instruction = strings.breakdownInstruction,
+            categories = strings.liabilitiesCategories,
+            modifier = Modifier.padding(top = 6.dp)
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // Расчет формулы для "Чистый капитал" (Активы - Пассивы)
+        MetricIndicatorRow(
+            title = strings.netWorthTitle,
+            formula = strings.netWorthFormula,
+            value = Formatters.formatMoney(metrics.netWorth, inputData.currencySymbol, lang),
+            valueColor = StatusColors.getColor(FinancialMetricEvaluator.getNetWorthStatus(metrics.netWorth, metrics.totalAssets)),
+            modifier = Modifier.testTag("input_metric_net_worth")
+        )
+    }
+}
+
+@Composable
+private fun ReturnsSection(
+    inputData: FinancialInputData,
+    metrics: CalculatedMetrics,
+    strings: AppStrings,
+    lang: AppLanguage,
+    onUpdate: ((FinancialInputData) -> FinancialInputData) -> Unit,
+    fieldFocus: List<FocusRequester>,
+    nextField: (Int) -> Unit,
+    expandedHints: Set<String>,
+    onHintExpandedChange: (String, Boolean) -> Unit
+) {
+    InputSectionCard(
+        title = strings.block4Title,
+        icon = Icons.Default.Percent,
+        subtitle = strings.block4Subtitle
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(modifier = Modifier.weight(1f)) {
+                NumberInputField(
+                    label = strings.nominalReturnLabel,
+                    value = inputData.nominalReturnPercent,
+                    currency = "%",
+                    onValueChange = { newVal -> onUpdate { it.copy(nominalReturnPercent = FinancialInputLimits.clampRatePercent(newVal)) } },
+                    testTag = "input_nominal_return",
+                    modifier = Modifier.focusRequester(fieldFocus[6]),
+                    imeAction = ImeAction.Next,
+                    onNext = { nextField(6) },
+                    isMoney = false,
+                    allowNegative = true
+                )
+            }
+            Box(modifier = Modifier.weight(1f)) {
+                NumberInputField(
+                    label = strings.inflationLabel,
+                    value = inputData.inflationPercent,
+                    currency = "%",
+                    onValueChange = { newVal -> onUpdate { it.copy(inflationPercent = FinancialInputLimits.clampRatePercent(newVal)) } },
+                    testTag = "input_inflation",
+                    modifier = Modifier.focusRequester(fieldFocus[7]),
+                    imeAction = ImeAction.Next,
+                    onNext = { nextField(7) },
+                    isMoney = false,
+                    allowNegative = true
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        NumberInputField(
+            label = strings.capitalGainsTaxLabel,
+            value = inputData.capitalGainsTaxPercent,
+            currency = "%",
+            onValueChange = { newVal -> onUpdate { it.copy(capitalGainsTaxPercent = FinancialInputLimits.clampTaxPercent(newVal)) } },
+            testTag = "input_capital_gains_tax",
+            modifier = Modifier.focusRequester(fieldFocus[8]),
+            imeAction = ImeAction.Next,
+            onNext = { nextField(8) },
+            isMoney = false
+        )
+
+        CategoryBreakdownHint(
+            metricName = strings.investmentsBreakdownName,
+            isExpanded = "investments" in expandedHints,
+            onExpandedChange = { expanded -> onHintExpandedChange("investments", expanded) },
+            hintCollapsed = strings.investmentsHintCollapsed,
+            hintExpanded = strings.investmentsHintExpanded,
+            instruction = strings.breakdownInstruction,
+            categories = strings.investmentsCategories,
+            modifier = Modifier.padding(top = 6.dp).testTag("input_investments_hint"),
+            formula = strings.realReturnFormula
+        )
+
+        CategoryBreakdownHint(
+            metricName = strings.capitalGainsTaxBreakdownName,
+            isExpanded = "capitalGainsTax" in expandedHints,
+            onExpandedChange = { expanded -> onHintExpandedChange("capitalGainsTax", expanded) },
+            hintCollapsed = strings.capitalGainsTaxHintCollapsed,
+            hintExpanded = strings.capitalGainsTaxHintExpanded,
+            instruction = strings.capitalGainsTaxInstruction,
+            categories = strings.capitalGainsTaxCategories,
+            modifier = Modifier.padding(top = 4.dp),
+            formula = strings.capitalGainsTaxFormula
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // Шаблон отображения "Реальная доходность капитала"
+        MetricIndicatorRow(
+            title = strings.realReturnTitle,
+            formula = null,
+            value = Formatters.formatPercent(metrics.realReturnPercent, lang),
+            valueColor = StatusColors.getColor(FinancialMetricEvaluator.getRealReturnStatus(metrics.realReturnPercent)),
+            modifier = Modifier.testTag("input_metric_real_return")
+        )
+    }
+}
+
+@Composable
+private fun HorizonSection(
+    inputData: FinancialInputData,
+    metrics: CalculatedMetrics,
+    strings: AppStrings,
+    lang: AppLanguage,
+    onUpdate: ((FinancialInputData) -> FinancialInputData) -> Unit,
+    fieldFocus: List<FocusRequester>,
+    nextField: (Int) -> Unit,
+    expandedHints: Set<String>,
+    onHintExpandedChange: (String, Boolean) -> Unit,
+    dismissKeyboard: () -> Unit
+) {
+    InputSectionCard(
+        title = strings.block5Title,
+        icon = Icons.Default.CalendarMonth,
+        subtitle = strings.block5Subtitle
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.Top
+        ) {
+            var isBirthDateFocused by remember { mutableStateOf(false) }
+            OutlinedTextField(
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                keyboardActions = KeyboardActions(onNext = { nextField(9) }),
+                value = if (isBirthDateFocused || !metrics.isAgeValid) inputData.birthDate else Formatters.formatDate(inputData.birthDate, lang),
+                onValueChange = { newDate -> onUpdate { it.copy(birthDate = newDate) } },
+                label = { Text(if (isBirthDateFocused || !metrics.isAgeValid) strings.birthDateLabel else strings.fireBirthDateLabel) },
+                isError = !metrics.isAgeValid,
+                supportingText = if (!metrics.isAgeValid) {
+                    { Text(strings.invalidBirthDateError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                } else null,
+                singleLine = true,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = MaterialTheme.colorScheme.primary,
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                    errorBorderColor = MaterialTheme.colorScheme.error
+                ),
+                modifier = Modifier
+                    .weight(1.3f)
+                    .testTag("input_birth_date")
+                    .focusRequester(fieldFocus[9])
+                    .onFocusChanged { isBirthDateFocused = it.isFocused }
+            )
+
+            var lifeExpectancyText by remember { mutableStateOf(inputData.lifeExpectancy.toString()) }
+            LaunchedEffect(inputData.lifeExpectancy) {
+                if (lifeExpectancyText.toIntOrNull() != inputData.lifeExpectancy) {
+                    lifeExpectancyText = inputData.lifeExpectancy.toString()
+                }
+            }
+            val currentAge = metrics.currentAge
+            val enteredLifeExpectancy = lifeExpectancyText.toIntOrNull()
+            val lifeExpectancyInvalid = enteredLifeExpectancy == null ||
+                enteredLifeExpectancy !in ((currentAge + 1)..120)
+            OutlinedTextField(
+                value = lifeExpectancyText,
+                onValueChange = { str ->
+                    val filtered = str.filter(Char::isDigit)
+                    lifeExpectancyText = filtered
+                    val v = filtered.toIntOrNull()
+                    if (v != null && v in ((currentAge + 1)..120)) {
+                        onUpdate { it.copy(lifeExpectancy = v) }
+                    }
+                },
+                label = { Text(strings.lifeExpectancyLabel) },
+                isError = lifeExpectancyInvalid,
+                supportingText = if (lifeExpectancyInvalid) {
+                    {
+                        Column {
+                            Text(strings.lifeExpectancyError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                            Text(strings.lifeExpectancyUsedValueFormat(inputData.lifeExpectancy), style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                } else null,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { dismissKeyboard() }),
+                singleLine = true,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = MaterialTheme.colorScheme.primary,
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                    errorBorderColor = MaterialTheme.colorScheme.error
+                ),
+                modifier = Modifier
+                    .weight(0.9f)
+                    .testTag("input_life_expectancy")
+                    .focusRequester(fieldFocus[10])
+            )
+        }
+
+        CategoryBreakdownHint(
+            metricName = strings.fireHorizonBreakdownName,
+            isExpanded = "fireHorizon" in expandedHints,
+            onExpandedChange = { expanded -> onHintExpandedChange("fireHorizon", expanded) },
+            hintCollapsed = strings.fireHorizonHintCollapsed,
+            hintExpanded = strings.fireHorizonHintExpanded,
+            instruction = strings.fireHorizonInstruction,
+            categories = strings.fireHorizonCategories,
+            modifier = Modifier.padding(top = 6.dp)
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // Отображение горизонта дожития по единому шаблону
+        MetricIndicatorRow(
+            title = strings.horizonTitle,
+            formula = strings.horizonFormula,
+            value = if (metrics.isAgeValid) {
+                strings.horizonValueFormat(metrics.remainingYearsHorizon, metrics.currentAge)
+            } else strings.metricUnavailableValue,
+            subValue = if (metrics.isAgeValid) {
+                "${metrics.lifeExpectancy} \u2212 ${metrics.currentAge}"
+            } else null,
+            valueColor = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.testTag("input_metric_horizon")
+        )
+    }
+}
+
+@Composable
+private fun MetricsNavigationAction(
+    text: String,
+    onNavigateToMetrics: () -> Unit
+) {
+    SecondaryActionButton(
+        text = text,
+        onClick = onNavigateToMetrics,
+        icon = Icons.Default.ArrowForward,
+        iconOnTrailing = true,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("go_to_metrics_button")
+    )
+    Spacer(modifier = Modifier.height(20.dp))
 }
 
 /**
